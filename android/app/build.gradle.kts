@@ -1,7 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Güncellemelerin telefona sorunsuz kurulması için her sürüm aynı anahtarla
+// imzalanmalı. GitHub'da derlerken anahtar gizli ayarlardan key.properties
+// dosyasına yazılır; yoksa geçici (debug) anahtar kullanılır.
+val keyProps = Properties()
+val keyFile = rootProject.file("key.properties")
+if (keyFile.exists()) {
+    keyFile.inputStream().use { stream -> keyProps.load(stream) }
 }
 
 android {
@@ -28,13 +39,6 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
-
-    // Güncellemelerin telefona sorunsuz kurulması için her sürüm aynı anahtarla
-    // imzalanmalı. GitHub'da derlerken anahtar gizli ayarlardan key.properties
-    // dosyasına yazılır; yoksa geçici (debug) anahtar kullanılır.
-    val keyProps = java.util.Properties()
-    val keyFile = rootProject.file("key.properties")
-    if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
 
     signingConfigs {
         if (keyFile.exists()) {

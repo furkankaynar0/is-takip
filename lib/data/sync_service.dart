@@ -222,8 +222,17 @@ class SyncService extends ChangeNotifier {
           await db.removeFile(f);
           continue;
         }
-        final path = Attachment.remotePathFor(rec.id, f.id, f.name);
-        await remote.uploadFile(path, await file.readAsBytes());
+        var path = Attachment.remotePathFor(rec.id, f.id, f.name);
+        var bytes = await file.readAsBytes();
+        // Yer kazanmak için sıkıştır (yalnız gerçekten küçülüyorsa).
+        if (!f.isImage && bytes.length > 1024) {
+          final gz = Uint8List.fromList(gzip.encode(bytes));
+          if (gz.length < bytes.length * 0.9) {
+            bytes = gz;
+            path = '$path.gz';
+          }
+        }
+        await remote.uploadFile(path, bytes);
         f.remotePath = path;
         await db.updateFile(f);
       }
@@ -257,7 +266,10 @@ class SyncService extends ChangeNotifier {
     // 4) Başka cihazlardan gelen dosyaları indir.
     for (final f in await db.filesToDownload()) {
       try {
-        final bytes = await remote.downloadFile(f.remotePath!);
+        var bytes = await remote.downloadFile(f.remotePath!);
+        if (f.remotePath!.endsWith('.gz')) {
+          bytes = Uint8List.fromList(gzip.decode(bytes));
+        }
         final file = File(p.join(fileDir, f.id, safeFileName(f.name)));
         await file.parent.create(recursive: true);
         await file.writeAsBytes(bytes);

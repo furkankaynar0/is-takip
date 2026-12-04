@@ -81,7 +81,7 @@ Uygulamada dört sayfa var: **İşler**, **Cariler**, **Mesajlar** ve **Üyeler*
     - **Ücret** kutusunda önce para birimini seç (**TL**, **Dolar**, **Euro**). Her kalem için ad, **adet** ve **birim ücret** yaz; satır tutarı ve en alttaki **TOPLAM** kendiliğinden hesaplanır. **Kalem ekle** ile yeni satır açılır.
     - İşler listesinde her işin adedi ve toplamı, en altta da listedeki işlerin para birimine göre toplamı görünür.
   - **Revizyonlar:** müşterinin istediği her değişiklik ayrı kayıt olarak (R1, R2...) tarih ve kaydeden kişiyle saklanır.
-  - **Dosyalar:** fotoğraf, PDF, çizim (DWG/STEP), Excel... her türlü dosya. Eklenen dosyalar buluta **yedeklenir** ve diğer cihazlara iner. Dosyaya dokununca açılır.
+  - **Dosyalar:** fotoğraf, PDF, çizim (DWG/STEP), Excel... her türlü dosya. Eklenen dosyalar buluta **yedeklenir** ve diğer cihazlara iner. Fotoğraflar küçültülür, çizim gibi sıkışabilen dosyalar buluta sıkıştırılarak yüklenir (cihazda normal açılır), böylece ücretsiz alan daha uzun yeter. Dosyaya dokununca açılır.
 - Bir işe dokununca önce **sade görünüm** açılır: cari no, iş tanımı, tarihler, en altta revizyonlar ve dosyalar. Değiştirmek için sağ üstteki **Düzenle**'ye bas.
 - Bilgisayardaki tabloda hücreye **çift tıklayarak** sadece o bilgiyi değiştirebilirsin (Excel gibi). Sütun başlığına tıklayınca sıralanır.
 - Teslim tarihi geçmiş işler kırmızı görünür.

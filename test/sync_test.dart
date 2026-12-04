@@ -40,8 +40,7 @@ class FakeRemote implements RemoteStore {
     return ([for (final k in keys) Rec.fromRemote(_json(rows[k]!))], newest);
   }
 
-  Map<String, dynamic> _json(Rec r) =>
-      Map<String, dynamic>.from(r.toRemote());
+  Map<String, dynamic> _json(Rec r) => Map<String, dynamic>.from(r.toRemote());
 
   @override
   Future<void> upsert(Rec rec) async {
@@ -102,9 +101,13 @@ void main() {
 
     final c = Customer.create('1001')..name = 'Ahmet Yılmaz';
     await phone.save(c.rec);
-    final j = newJob('x')..applyCustomer(c)..price = 1250.5;
+    final j = newJob('x')
+      ..applyCustomer(c)
+      ..price = 1250.5;
     await phone.save(j.rec);
-    await phone.save((Revision.create(j.id, 1)..description = 'Ölçü değişti').rec);
+    await phone.save(
+      (Revision.create(j.id, 1)..description = 'Ölçü değişti').rec,
+    );
     await phoneSync.runOnce(remote);
     expect(await phone.dirtyRecords(), isEmpty);
 
@@ -161,8 +164,14 @@ void main() {
     final job = newJob('Zeynep');
     final file = File('${tmp.path}/phone/Teklif Çizimi.pdf')
       ..writeAsBytesSync([1, 2, 3]);
-    await phone.addFile(Attachment(
-        id: 'f1', ownerId: job.id, name: 'Teklif Çizimi.pdf', localPath: file.path));
+    await phone.addFile(
+      Attachment(
+        id: 'f1',
+        ownerId: job.id,
+        name: 'Teklif Çizimi.pdf',
+        localPath: file.path,
+      ),
+    );
     await phone.save(job.rec);
     await phoneSync.runOnce(remote);
 
@@ -174,51 +183,74 @@ void main() {
     expect((await pcRepo.jobs()).single.fileCount, 1);
   });
 
-  test('stok hareketlerden hesaplanır, iki cihazın hareketi birleşir',
-      () async {
-    final remote = FakeRemote();
-    final (phone, phoneSync, _) = await device('phone');
-    final (pc, pcSync, pcRepo) = await device('pc');
-    final m = StockItem.create()..name = 'Sac 2mm'..minStock = 10;
-    await phone.save(m.rec);
-    await phone.save(MaterialMove.create(m.id, 20).rec);
-    await phoneSync.runOnce(remote);
-    await pcSync.runOnce(remote);
-    // İki cihaz aynı anda çıkış yapar.
-    await phone.save(MaterialMove.create(m.id, -5).rec);
-    await pc.save(MaterialMove.create(m.id, -8).rec);
-    await phoneSync.runOnce(remote);
-    await pcSync.runOnce(remote);
-    final item = (await pcRepo.stockItems()).single;
-    expect(item.stock, 7);
-    expect(item.isLow, isTrue);
-  });
+  test(
+    'stok hareketlerden hesaplanır, iki cihazın hareketi birleşir',
+    () async {
+      final remote = FakeRemote();
+      final (phone, phoneSync, _) = await device('phone');
+      final (pc, pcSync, pcRepo) = await device('pc');
+      final m = StockItem.create()
+        ..name = 'Sac 2mm'
+        ..minStock = 10;
+      await phone.save(m.rec);
+      await phone.save(MaterialMove.create(m.id, 20).rec);
+      await phoneSync.runOnce(remote);
+      await pcSync.runOnce(remote);
+      // İki cihaz aynı anda çıkış yapar.
+      await phone.save(MaterialMove.create(m.id, -5).rec);
+      await pc.save(MaterialMove.create(m.id, -8).rec);
+      await phoneSync.runOnce(remote);
+      await pcSync.runOnce(remote);
+      final item = (await pcRepo.stockItems()).single;
+      expect(item.stock, 7);
+      expect(item.isLow, isTrue);
+    },
+  );
 
   test('eski sürümün veritabanı yeni yapıya taşınır', () async {
     final path = '${tmp.path}/old.sqlite';
     sqfliteFfiInit();
-    final old = await databaseFactoryFfi.openDatabase(path,
-        options: OpenDatabaseOptions(
-            version: 1,
-            onCreate: (db, _) async {
-              await db.execute('CREATE TABLE jobs (id TEXT PRIMARY KEY, '
-                  'customer_name TEXT, phone TEXT, description TEXT, '
-                  'received_at TEXT NOT NULL, due_at TEXT, status TEXT, '
-                  'price REAL, assignee TEXT, photos TEXT, '
-                  'updated_at TEXT NOT NULL, deleted INTEGER, dirty INTEGER)');
-              await db.execute('CREATE TABLE photos (id TEXT PRIMARY KEY, '
-                  'job_id TEXT, local_path TEXT, remote_path TEXT)');
-              await db.execute(
-                  'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)');
-            }));
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE jobs (id TEXT PRIMARY KEY, '
+            'customer_name TEXT, phone TEXT, description TEXT, '
+            'received_at TEXT NOT NULL, due_at TEXT, status TEXT, '
+            'price REAL, assignee TEXT, photos TEXT, '
+            'updated_at TEXT NOT NULL, deleted INTEGER, dirty INTEGER)',
+          );
+          await db.execute(
+            'CREATE TABLE photos (id TEXT PRIMARY KEY, '
+            'job_id TEXT, local_path TEXT, remote_path TEXT)',
+          );
+          await db.execute(
+            'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)',
+          );
+        },
+      ),
+    );
     await old.insert('jobs', {
-      'id': 'j1', 'customer_name': 'Eski Müşteri', 'phone': '0555',
-      'description': 'Kalıp', 'received_at': '2026-11-01T00:00:00.000Z',
-      'status': 'Bekliyor', 'price': 100.0, 'assignee': 'Ali', 'photos': '',
-      'updated_at': '2026-11-01T00:00:00.000Z', 'deleted': 0, 'dirty': 0,
+      'id': 'j1',
+      'customer_name': 'Eski Müşteri',
+      'phone': '0555',
+      'description': 'Kalıp',
+      'received_at': '2026-11-01T00:00:00.000Z',
+      'status': 'Bekliyor',
+      'price': 100.0,
+      'assignee': 'Ali',
+      'photos': '',
+      'updated_at': '2026-11-01T00:00:00.000Z',
+      'deleted': 0,
+      'dirty': 0,
     });
-    await old.insert('photos',
-        {'id': 'p1', 'job_id': 'j1', 'local_path': '/x/p1.jpg'});
+    await old.insert('photos', {
+      'id': 'p1',
+      'job_id': 'j1',
+      'local_path': '/x/p1.jpg',
+    });
     await old.close();
 
     final db = await LocalDb.open(path);
@@ -250,8 +282,14 @@ void main() {
     final (pc, pcSync, pcRepo) = await device('pc');
     final job = newJob('Çöp');
     final file = File('${tmp.path}/phone/a.txt')..writeAsBytesSync([7]);
-    await phone.addFile(Attachment(
-        id: 'f9', ownerId: job.id, name: 'a.txt', localPath: file.path));
+    await phone.addFile(
+      Attachment(
+        id: 'f9',
+        ownerId: job.id,
+        name: 'a.txt',
+        localPath: file.path,
+      ),
+    );
     await phone.save(job.rec);
     await phoneSync.runOnce(remote);
     await pcSync.runOnce(remote);
@@ -286,8 +324,14 @@ void main() {
     await phone.save(c.rec);
     final job = newJob('x')..applyCustomer(c);
     final file = File('${tmp.path}/phone/resim.jpg')..writeAsBytesSync([1, 9]);
-    await phone.addFile(Attachment(
-        id: 'f2', ownerId: job.id, name: 'resim.jpg', localPath: file.path));
+    await phone.addFile(
+      Attachment(
+        id: 'f2',
+        ownerId: job.id,
+        name: 'resim.jpg',
+        localPath: file.path,
+      ),
+    );
     await phone.save(job.rec);
 
     final zip = await buildBackup(phone);
@@ -303,10 +347,12 @@ void main() {
   test('cari Excel yedeği geri içe aktarılır', () async {
     final (phone, _, repo) = await device('phone');
     final (pc, _, pcRepo) = await device('pc');
-    await phone.save((Customer.create('1001')
-          ..name = 'Ali Usta'
-          ..phone = '0555')
-        .rec);
+    await phone.save(
+      (Customer.create('1001')
+            ..name = 'Ali Usta'
+            ..phone = '0555')
+          .rec,
+    );
     await phone.save((Customer.create('1002')..name = 'Veli Kalıp').rec);
     final bytes = buildXlsx([customersSheet(await repo.customers())]);
     final r1 = await importCustomersXlsx(pc, pcRepo, bytes);
@@ -328,13 +374,16 @@ void main() {
       jobReport(j, [Revision.create(j.id, 1)..description = 'İlk'], []),
       customerReport(c, [j]),
     ]) {
-      final pdf = await renderPdf(r,
-          font: File('assets/fonts/DejaVuSans.ttf').readAsBytesSync(),
-          bold: File('assets/fonts/DejaVuSans-Bold.ttf').readAsBytesSync());
+      final pdf = await renderPdf(
+        r,
+        font: File('assets/fonts/DejaVuSans.ttf').readAsBytesSync(),
+        bold: File('assets/fonts/DejaVuSans-Bold.ttf').readAsBytesSync(),
+      );
       expect(String.fromCharCodes(pdf.take(4)), '%PDF');
       final docx = ZipDecoder().decodeBytes(renderDocx(r));
-      final xml =
-          utf8.decode(docx.findFile('word/document.xml')!.content as List<int>);
+      final xml = utf8.decode(
+        docx.findFile('word/document.xml')!.content as List<int>,
+      );
       expect(xml, contains('Şükrü Öztürk'));
       expect(renderXlsx(r).length, greaterThan(1000));
     }
@@ -356,4 +405,34 @@ void main() {
     expect(old.items.single.total, 900);
     expect(old.currency, 'TRY');
   });
+
+  test(
+    'büyük, sıkışabilen dosya .gz olarak yüklenir ve açılarak iner',
+    () async {
+      final remote = FakeRemote();
+      final (phone, phoneSync, _) = await device('phone');
+      final (pc, pcSync, _) = await device('pc');
+      final job = newJob('Sıkış');
+      final text = List.filled(20000, 65); // çok sıkışır
+      File('${tmp.path}/phone/cizim.dwg').writeAsBytesSync(text);
+      await phone.addFile(
+        Attachment(
+          id: 'g1',
+          ownerId: job.id,
+          name: 'cizim.dwg',
+          localPath: '${tmp.path}/phone/cizim.dwg',
+        ),
+      );
+      await phone.save(job.rec);
+      await phoneSync.runOnce(remote);
+      final path = '${job.id}/g1/cizim.dwg.gz';
+      expect(remote.files.keys, [path]);
+      expect(remote.files[path]!.length, lessThan(2000));
+      expect(remote.rows[job.id]!.files, [path]);
+      await pcSync.runOnce(remote);
+      final f = (await pc.filesOf(job.id)).single;
+      expect(f.name, 'cizim.dwg');
+      expect(File(f.localPath!).readAsBytesSync(), text);
+    },
+  );
 }

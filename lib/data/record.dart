@@ -132,10 +132,9 @@ class Attachment {
   /// (sahip/id.jpg) da desteklenir.
   static (String id, String name) parseRemote(String path) {
     // Sıkıştırılarak yüklenen dosyaların sonuna .gz eklenir; ad bunsuz.
-    final parts = (path.endsWith('.gz')
-            ? path.substring(0, path.length - 3)
-            : path)
-        .split('/');
+    final parts =
+        (path.endsWith('.gz') ? path.substring(0, path.length - 3) : path)
+            .split('/');
     if (parts.length >= 3) return (parts[1], parts.sublist(2).join('/'));
     final last = parts.last;
     final dot = last.lastIndexOf('.');

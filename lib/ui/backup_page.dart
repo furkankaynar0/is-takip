@@ -95,7 +95,7 @@ class _BackupPageState extends State<BackupPage> {
                       Text('Komple yedek al', style: t.titleMedium),
                       const SizedBox(height: 6),
                       const Text(
-                        'İşler, cariler, revizyonlar, mesajlar, üyeler, çöp '
+                        'İşler, cariler, revizyonlar, üyeler, çöp '
                         'kutusu ve bu cihazdaki tüm dosyalar tek bir .zip '
                         'dosyasına kaydedilir. Bu dosyayı bir flash belleğe, '
                         'Google Drive\'a ya da e-postana kaydet.',

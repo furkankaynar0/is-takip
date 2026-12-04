@@ -189,7 +189,7 @@ class _TrashPageState extends State<TrashPage> {
                   color: cs.secondaryContainer,
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'Silinen işler, cariler, revizyonlar, mesajlar ve dosyalar '
+                    'Silinen işler, cariler, revizyonlar ve dosyalar '
                     'burada $_keepDays gün bekler, sonra kendiliğinden kalıcı '
                     'olarak silinir.',
                     style: TextStyle(color: cs.onSecondaryContainer),

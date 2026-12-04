@@ -132,9 +132,6 @@ class _JobsPageState extends State<JobsPage> {
     final visible = _visible;
     return Scaffold(
       appBar: pageAppBar(context, 'İşler', onExport: _export),
-      bottomNavigationBar: !_loading && visible.any((j) => j.price != null)
-          ? _totalBar(visible)
-          : null,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'job',
         onPressed: () => _openJob(null),
@@ -232,49 +229,6 @@ class _JobsPageState extends State<JobsPage> {
   }
 
   bool get _syncOn => services.sync.state != SyncState.off;
-
-  /// Altta, listedeki işlerin para birimine göre toplamı.
-  Widget _totalBar(List<Job> jobs) {
-    final totals = <String, double>{};
-    for (final j in jobs) {
-      if (j.price != null) {
-        totals[j.currency] = (totals[j.currency] ?? 0) + j.price!;
-      }
-    }
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.secondaryContainer,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: Row(
-            children: [
-              Text(
-                'Toplam (${jobs.length} iş)',
-                style: TextStyle(color: cs.onSecondaryContainer),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  [
-                    for (final c in Currency.all)
-                      if (totals.containsKey(c)) fmtMoney(totals[c], c),
-                  ].join('   '),
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: cs.onSecondaryContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _list(List<Job> jobs) {
     return ListView.separated(

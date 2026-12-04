@@ -64,8 +64,7 @@ class _CustomersPageState extends State<CustomersPage> {
         exact.add(c);
       } else if (c.no.toLowerCase().startsWith(q) ||
           c.name.toLowerCase().contains(q) ||
-          c.phone.contains(q) ||
-          c.taxNo.contains(q)) {
+          c.phone.contains(q)) {
         rest.add(c);
       }
     }
@@ -213,7 +212,6 @@ class _CustomersPageState extends State<CustomersPage> {
                         DataColumn(label: Text('Cari No')),
                         DataColumn(label: Text('Ad / Ünvan')),
                         DataColumn(label: Text('Telefon')),
-                        DataColumn(label: Text('E-posta')),
                         DataColumn(label: Text('Adres')),
                         DataColumn(label: Text('İş'), numeric: true),
                       ],
@@ -225,7 +223,6 @@ class _CustomersPageState extends State<CustomersPage> {
                               DataCell(NoBadge(c.no)),
                               DataCell(Text(c.name)),
                               DataCell(Text(c.phone)),
-                              DataCell(Text(c.email)),
                               DataCell(
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(

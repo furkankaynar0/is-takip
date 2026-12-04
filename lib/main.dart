@@ -50,38 +50,169 @@ class IsTakipApp extends StatelessWidget {
             outlineVariant: const Color(0xFFD8C8B8),
           )
         : base.copyWith(
-            primary: const Color(0xFFC8A27C),
-            onPrimary: const Color(0xFF2B1B10),
-            primaryContainer: const Color(0xFF4A3426),
-            onPrimaryContainer: const Color(0xFFF1E3D3),
-            secondary: const Color(0xFFB08968),
-            secondaryContainer: const Color(0xFF3A2A1F),
-            onSecondaryContainer: const Color(0xFFEAD9C6),
+            // Canlı siyah tema: saf siyah zemin, DMK turuncusu ve turkuaz vurgu.
+            primary: const Color(0xFFFF7A1F),
+            onPrimary: const Color(0xFF1A0A00),
+            primaryContainer: const Color(0xFF3A1C08),
+            onPrimaryContainer: const Color(0xFFFFD9BF),
+            secondary: const Color(0xFF22D3EE),
+            onSecondary: const Color(0xFF00232B),
+            secondaryContainer: const Color(0xFF07303A),
+            onSecondaryContainer: const Color(0xFFBDF3FF),
+            tertiary: const Color(0xFFA78BFA),
             surface: Colors.black,
-            onSurface: const Color(0xFFEDE6DF),
+            onSurface: const Color(0xFFF5F5F7),
+            onSurfaceVariant: const Color(0xFFA6A6B3),
             surfaceContainerLowest: Colors.black,
-            surfaceContainerLow: const Color(0xFF0E0C0B),
-            surfaceContainer: const Color(0xFF151210),
-            surfaceContainerHigh: const Color(0xFF1C1815),
-            surfaceContainerHighest: const Color(0xFF26201C),
-            outline: const Color(0xFF8C7A6B),
-            outlineVariant: const Color(0xFF3A322C),
+            surfaceContainerLow: const Color(0xFF0A0A0D),
+            surfaceContainer: const Color(0xFF111116),
+            surfaceContainerHigh: const Color(0xFF191920),
+            surfaceContainerHighest: const Color(0xFF22222B),
+            outline: const Color(0xFF5E5E6C),
+            outlineVariant: const Color(0xFF2A2A34),
           );
+    final orange = scheme.primary;
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       scaffoldBackgroundColor: scheme.surface,
       appBarTheme: AppBarTheme(
         backgroundColor: light ? const Color(0xFF6F4E37) : Colors.black,
-        foregroundColor: light ? Colors.white : const Color(0xFFEDE6DF),
+        foregroundColor: light ? Colors.white : const Color(0xFFF5F5F7),
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        // Koyu temada altta ince turuncu çizgi.
+        shape: light
+            ? null
+            : Border(
+                bottom: BorderSide(
+                  color: orange.withValues(alpha: 0.7),
+                  width: 1.5,
+                ),
+              ),
       ),
       dividerColor: scheme.outlineVariant,
       tabBarTheme: TabBarThemeData(
-        labelColor: light ? Colors.white : scheme.primary,
-        unselectedLabelColor: light ? Colors.white70 : const Color(0xFF9C8F84),
-        indicatorColor: light ? const Color(0xFFEAD9C6) : scheme.primary,
+        labelColor: light ? Colors.white : orange,
+        unselectedLabelColor: light ? Colors.white70 : const Color(0xFF8E8E9C),
+        indicatorColor: light ? const Color(0xFFEAD9C6) : orange,
         dividerColor: Colors.transparent,
+      ),
+      cardTheme: light
+          ? null
+          : CardThemeData(
+              color: scheme.surfaceContainer,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+            ),
+      navigationBarTheme: light
+          ? null
+          : NavigationBarThemeData(
+              backgroundColor: Colors.black,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: orange.withValues(alpha: 0.22),
+              iconTheme: WidgetStateProperty.resolveWith(
+                (st) => IconThemeData(
+                  color: st.contains(WidgetState.selected)
+                      ? orange
+                      : const Color(0xFF8E8E9C),
+                ),
+              ),
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (st) => TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: st.contains(WidgetState.selected)
+                      ? orange
+                      : const Color(0xFF8E8E9C),
+                ),
+              ),
+            ),
+      navigationRailTheme: light
+          ? null
+          : NavigationRailThemeData(
+              backgroundColor: Colors.black,
+              indicatorColor: orange.withValues(alpha: 0.22),
+              selectedIconTheme: IconThemeData(color: orange),
+              unselectedIconTheme: const IconThemeData(
+                color: Color(0xFF8E8E9C),
+              ),
+              selectedLabelTextStyle: TextStyle(
+                color: orange,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+              unselectedLabelTextStyle: const TextStyle(
+                color: Color(0xFF8E8E9C),
+                fontSize: 12,
+              ),
+            ),
+      floatingActionButtonTheme: light
+          ? null
+          : FloatingActionButtonThemeData(
+              backgroundColor: orange,
+              foregroundColor: scheme.onPrimary,
+              elevation: 6,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+      filledButtonTheme: light
+          ? null
+          : FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: orange,
+                foregroundColor: scheme.onPrimary,
+              ),
+            ),
+      inputDecorationTheme: light
+          ? null
+          : InputDecorationTheme(
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: scheme.outline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: orange, width: 2),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: scheme.error),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: scheme.error, width: 2),
+              ),
+            ),
+      dialogTheme: light
+          ? null
+          : DialogThemeData(
+              backgroundColor: scheme.surfaceContainerHigh,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+            ),
+      popupMenuTheme: light
+          ? null
+          : PopupMenuThemeData(
+              color: scheme.surfaceContainerHigh,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+            ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: light ? null : scheme.surfaceContainerHighest,
+        contentTextStyle: light ? null : TextStyle(color: scheme.onSurface),
       ),
     );
   }

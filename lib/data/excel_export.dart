@@ -115,20 +115,11 @@ SheetSpec jobsSheet(List<Job> jobs) => SheetSpec(
 
 SheetSpec customersSheet(List<Customer> list) => SheetSpec(
   'Cariler',
-  const [
-    'Cari No',
-    'Ad / Ünvan',
-    'Telefon',
-    'E-posta',
-    'Adres',
-    'Vergi No',
-    'Notlar',
-  ],
+  const ['Cari No', 'Ad / Ünvan', 'Telefon', 'Adres', 'Notlar'],
   [
-    for (final c in list)
-      [c.no, c.name, c.phone, c.email, c.address, c.taxNo, c.notes],
+    for (final c in list) [c.no, c.name, c.phone, c.address, c.notes],
   ],
-  widths: const [10, 30, 16, 24, 40, 14, 30],
+  widths: const [10, 30, 16, 40, 30],
 );
 
 SheetSpec stockSheet(List<StockItem> list) => SheetSpec(

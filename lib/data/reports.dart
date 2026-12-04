@@ -134,9 +134,7 @@ Report customerReport(Customer c, List<Job> jobs) {
       ('Cari No', c.no),
       ('Ad / Ünvan', c.name),
       ('Telefon', c.phone),
-      ('E-posta', c.email),
       ('Adres', c.address),
-      ('Vergi no', c.taxNo),
     ]),
     TableSection(
       'İşler (${jobs.length})',

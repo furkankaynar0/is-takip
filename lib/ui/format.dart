@@ -41,6 +41,16 @@ Color statusColor(String status) => switch (status) {
   _ => Colors.grey,
 };
 
+/// Koyu temada canlı (neon) durum renkleri.
+Color _neon(String status) => switch (status) {
+  JobStatus.waiting => const Color(0xFFFFB020),
+  JobStatus.inProgress => const Color(0xFF38BDF8),
+  JobStatus.done => const Color(0xFF34D399),
+  JobStatus.delivered => const Color(0xFF9CA3C0),
+  JobStatus.cancelled => const Color(0xFFFB7185),
+  _ => Colors.grey,
+};
+
 class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
 
@@ -48,15 +58,13 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var c = statusColor(status);
-    if (Theme.of(context).brightness == Brightness.dark) {
-      c = Color.lerp(c, Colors.white, 0.35)!;
-    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = dark ? _neon(status) : statusColor(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
-        border: Border.all(color: c.withValues(alpha: 0.6)),
+        color: c.withValues(alpha: dark ? 0.18 : 0.12),
+        border: Border.all(color: c.withValues(alpha: dark ? 0.9 : 0.6)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(

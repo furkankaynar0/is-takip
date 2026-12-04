@@ -38,9 +38,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
   late final _phone = TextEditingController(
     text: _isNew ? widget.presetPhone : _c.phone,
   );
-  late final _email = TextEditingController(text: _c.email);
   late final _address = TextEditingController(text: _c.address);
-  late final _tax = TextEditingController(text: _c.taxNo);
   late final _notes = TextEditingController(text: _c.notes);
   final _formKey = GlobalKey<FormState>();
   List<Job> _jobs = [];
@@ -77,9 +75,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
       ..no = _no.text.trim()
       ..name = _name.text.trim()
       ..phone = _phone.text.trim()
-      ..email = _email.text.trim()
       ..address = _address.text.trim()
-      ..taxNo = _tax.text.trim()
       ..notes = _notes.text.trim();
     await services.db.save(_c.rec);
     // Bu cariye bağlı işlerde görünen adı/telefonu güncelle.
@@ -172,24 +168,10 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                   ],
                 ),
                 gap,
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _phone,
-                        decoration: dec('Telefon'),
-                        keyboardType: TextInputType.phone,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _email,
-                        decoration: dec('E-posta'),
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                    ),
-                  ],
+                TextFormField(
+                  controller: _phone,
+                  decoration: dec('Telefon'),
+                  keyboardType: TextInputType.phone,
                 ),
                 gap,
                 TextFormField(
@@ -197,11 +179,6 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                   decoration: dec('Adres'),
                   maxLines: 2,
                   minLines: 1,
-                ),
-                gap,
-                TextFormField(
-                  controller: _tax,
-                  decoration: dec('Vergi no / TC'),
                 ),
                 gap,
                 TextFormField(

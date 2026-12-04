@@ -59,9 +59,7 @@ Future<ImportResult> importCustomersXlsx(
   final cNo = col(['carino', 'cari', 'no', 'carikodu', 'kod']);
   final cName = col(['adunvan', 'ad', 'unvan', 'musteri', 'adsoyad', 'firma']);
   final cPhone = col(['telefon', 'tel', 'gsm', 'cep']);
-  final cEmail = col(['eposta', 'email', 'mail']);
   final cAddr = col(['adres']);
-  final cTax = col(['vergino', 'vergi', 'tc', 'vkn', 'vergitc']);
   final cNotes = col(['notlar', 'not', 'aciklama']);
   if (cName < 0) {
     throw const FormatException(
@@ -86,9 +84,7 @@ Future<ImportResult> importCustomersXlsx(
         existing?.copy() ?? Customer.create(no.isEmpty ? '${next++}' : no);
     c.name = name;
     if (at(cPhone).isNotEmpty) c.phone = at(cPhone);
-    if (at(cEmail).isNotEmpty) c.email = at(cEmail);
     if (at(cAddr).isNotEmpty) c.address = at(cAddr);
-    if (at(cTax).isNotEmpty) c.taxNo = at(cTax);
     if (at(cNotes).isNotEmpty) c.notes = at(cNotes);
     await db.save(c.rec);
     byNo[normalizeNo(c.no)] = c;

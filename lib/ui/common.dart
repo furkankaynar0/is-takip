@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/sync_service.dart';
 import '../main.dart';
 import 'brand.dart';
+import 'backup_page.dart';
 import 'setup_page.dart';
+import 'trash_page.dart';
 
 void showSnack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -28,7 +30,9 @@ Future<bool> confirm(BuildContext context, String title, String body,
 
 /// Sayfaların üst çubuğu: logo, başlık, senkron, Excel ve menü.
 AppBar pageAppBar(BuildContext context, String title,
-    {VoidCallback? onExport, String exportTip = 'Excel\'e aktar (.xlsx)'}) {
+    {VoidCallback? onExport,
+    String exportTip = 'Excel\'e aktar (.xlsx)',
+    List<Widget> extra = const []}) {
   return AppBar(
     title: Row(mainAxisSize: MainAxisSize.min, children: [
       const BrandMark(),
@@ -37,6 +41,7 @@ AppBar pageAppBar(BuildContext context, String title,
     ]),
     actions: [
       const SyncIndicator(),
+      ...extra,
       if (onExport != null)
         IconButton(
           tooltip: exportTip,
@@ -122,6 +127,12 @@ class SettingsMenu extends StatelessWidget {
       icon: const Icon(Icons.more_vert),
       onSelected: (v) async {
         switch (v) {
+          case 'trash':
+            await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const TrashPage()));
+          case 'backup':
+            await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const BackupPage()));
           case 'theme':
             final mode = await pickThemeMode(
                 context, services.settings.themeMode.value);
@@ -138,8 +149,25 @@ class SettingsMenu extends StatelessWidget {
       itemBuilder: (_) => [
         if (email != null)
           PopupMenuItem(enabled: false, child: Text('Giriş: $email')),
-        const PopupMenuItem(value: 'theme', child: Text('Tema (açık / koyu)')),
-        const PopupMenuItem(value: 'cloud', child: Text('Bulut ayarları')),
+        const PopupMenuItem(
+            value: 'trash',
+            child: ListTile(
+                leading: Icon(Icons.delete_outline), title: Text('Çöp kutusu'))),
+        const PopupMenuItem(
+            value: 'backup',
+            child: ListTile(
+                leading: Icon(Icons.settings_backup_restore),
+                title: Text('Yedek al / geri yükle'))),
+        const PopupMenuItem(
+            value: 'theme',
+            child: ListTile(
+                leading: Icon(Icons.palette_outlined),
+                title: Text('Tema (açık / koyu)'))),
+        const PopupMenuItem(
+            value: 'cloud',
+            child: ListTile(
+                leading: Icon(Icons.cloud_outlined),
+                title: Text('Bulut ayarları'))),
         if (email != null)
           const PopupMenuItem(value: 'logout', child: Text('Çıkış yap')),
         if (services.settings.isCloudConfigured)

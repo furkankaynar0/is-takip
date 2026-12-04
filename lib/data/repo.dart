@@ -107,3 +107,17 @@ int compareNo(String a, String b) {
   if (y != null) return 1;
   return a.compareTo(b);
 }
+
+extension TeamRepo on Repo {
+  Future<List<Member>> members() async {
+    final list = (await db.all(Tables.members)).map(Member.new).toList();
+    list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return list;
+  }
+
+  Future<List<Message>> messages() async {
+    final list = (await db.all(Tables.messages)).map(Message.new).toList();
+    list.sort((a, b) => a.sentAt.compareTo(b.sentAt));
+    return list;
+  }
+}

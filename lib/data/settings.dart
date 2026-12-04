@@ -36,6 +36,15 @@ class AppSettings {
 
   Future<void> setLocalOnly(bool v) => _prefs.setBool('local_only', v);
 
+  /// Mesajlarda en son okunan zaman (okunmamış sayısı için).
+  DateTime get lastRead =>
+      DateTime.tryParse(_prefs.getString('last_read') ?? '') ?? DateTime(2000);
+
+  Future<void> setLastRead(DateTime t) async {
+    if (!t.isAfter(lastRead)) return;
+    await _prefs.setString('last_read', t.toIso8601String());
+  }
+
   Future<void> saveCloud(String url, String key) async {
     await _prefs.setString('supabase_url', url.trim());
     await _prefs.setString('supabase_key', key.trim());

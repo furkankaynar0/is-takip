@@ -5,6 +5,8 @@ import '../main.dart';
 import 'common.dart';
 import 'format.dart';
 import 'job_form_page.dart';
+import 'output.dart';
+import '../data/reports.dart';
 
 /// Cari (müşteri) ekleme / düzenleme. Kaydedilen cariyi geri döndürür.
 class CustomerFormPage extends StatefulWidget {
@@ -88,7 +90,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
 
   Future<void> _delete() async {
     final note = _jobs.isEmpty
-        ? 'Cari tüm cihazlardan silinir.'
+        ? 'Cari çöp kutusuna taşınır, 30 gün içinde geri alınabilir.'
         : 'Bu cariye bağlı ${_jobs.length} iş var. İşler silinmez, '
             'müşteri adı işlerde kalır.';
     if (!await confirm(context, 'Cari silinsin mi?', note, yes: 'Sil')) return;
@@ -105,6 +107,12 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
       appBar: AppBar(
         title: Text(_isNew ? 'Yeni cari' : 'Cari ${_c.no}'),
         actions: [
+          if (!_isNew)
+            OutputButton(
+              label: 'Cari iş dökümü',
+              report: () async => customerReport(
+                  _c, await services.repo.jobsOfCustomer(_c.id)),
+            ),
           if (!_isNew)
             IconButton(
                 tooltip: 'Sil',

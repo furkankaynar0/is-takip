@@ -122,10 +122,20 @@ SheetSpec movesSheet(List<(MaterialMove, StockItem?)> list) => SheetSpec(
 /// Dosyayı kaydeder. Windows'ta "Farklı kaydet" penceresi açılır, Android'de
 /// paylaşma menüsü (Drive, WhatsApp, e-posta...) açılır.
 /// Kaydedilen yolu döndürür, vazgeçilirse null.
-Future<String?> saveXlsx(String baseName, List<SheetSpec> sheets) async {
-  final bytes = buildXlsx(sheets);
+Future<String?> saveXlsx(String baseName, List<SheetSpec> sheets) =>
+    saveBytes(baseName, 'xlsx', buildXlsx(sheets));
+
+const _typeLabels = {
+  'xlsx': 'Excel',
+  'pdf': 'PDF',
+  'docx': 'Word',
+  'zip': 'Yedek dosyası',
+};
+
+/// Baytları dosya olarak kaydeder (Windows) ya da paylaşır (Android).
+Future<String?> saveBytes(String baseName, String ext, List<int> bytes) async {
   final name =
-      '${baseName}_${DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now())}.xlsx';
+      '${baseName}_${DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now())}.$ext';
 
   if (Platform.isAndroid || Platform.isIOS) {
     final dir = await getTemporaryDirectory();
@@ -140,13 +150,13 @@ Future<String?> saveXlsx(String baseName, List<SheetSpec> sheets) async {
 
   final location = await getSaveLocation(
     suggestedName: name,
-    acceptedTypeGroups: const [
-      XTypeGroup(label: 'Excel', extensions: ['xlsx']),
+    acceptedTypeGroups: [
+      XTypeGroup(label: _typeLabels[ext] ?? ext, extensions: [ext]),
     ],
   );
   if (location == null) return null;
   var path = location.path;
-  if (!path.toLowerCase().endsWith('.xlsx')) path = '$path.xlsx';
+  if (!path.toLowerCase().endsWith('.$ext')) path = '$path.$ext';
   await File(path).writeAsBytes(bytes);
   return path;
 }

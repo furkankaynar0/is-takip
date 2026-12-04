@@ -68,6 +68,8 @@ class Tables {
   static const revisions = 'revisions';
   static const materials = 'materials';
   static const moves = 'material_moves';
+  static const members = 'members';
+  static const messages = 'messages';
 }
 
 /// Bir kayda (ör. işe) bağlı dosya. [localPath] cihazdaki kopya,
@@ -80,6 +82,7 @@ class Attachment {
     required this.name,
     this.localPath,
     this.remotePath,
+    this.deletedAt,
   });
 
   final String id;
@@ -87,6 +90,9 @@ class Attachment {
   final String name;
   String? localPath;
   String? remotePath;
+
+  /// Çöp kutusuna atıldığı zaman (null ise etkin).
+  DateTime? deletedAt;
 
   bool get isImage {
     final n = name.toLowerCase();
@@ -105,6 +111,7 @@ class Attachment {
         'name': name,
         'local_path': localPath,
         'remote_path': remotePath,
+        'deleted_at': deletedAt?.toUtc().toIso8601String(),
       };
 
   factory Attachment.fromMap(Map<String, Object?> m) => Attachment(
@@ -113,6 +120,9 @@ class Attachment {
         name: (m['name'] as String?) ?? 'dosya',
         localPath: m['local_path'] as String?,
         remotePath: m['remote_path'] as String?,
+        deletedAt: m['deleted_at'] == null
+            ? null
+            : DateTime.parse(m['deleted_at'] as String).toLocal(),
       );
 
   /// Buluttaki yol: sahip/dosyaId/güvenli-ad

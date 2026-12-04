@@ -63,12 +63,16 @@ Her çalışana kendi e-posta ve şifresini ilet.
 
 ## Kullanım
 
-Uygulamada üç sayfa var: **İşler**, **Cariler** ve **Malzemeler** (bilgisayarda solda, telefonda altta).
+Uygulamada dört sayfa var: **İşler**, **Cariler**, **Mesajlar** ve **Üyeler** (bilgisayarda solda, telefonda altta).
 
 ### Cariler
 - Her müşteri bir **cari numarasıyla** kaydedilir (yeni caride sıradaki numara otomatik gelir, istersen değiştirebilirsin).
 - Cariler sayfasında arama kutusuna numarayı yazıp **Enter**'a basınca o cari açılır.
 - Cari kartında o müşterinin tüm işleri listelenir, **Bu cariye yeni iş** ile doğrudan iş açabilirsin.
+- Cari kartındaki **yazıcı simgesi** o carinin tüm işlerinin dökümünü **PDF, Excel ya da Word** olarak verir.
+- Cariler sayfasındaki **⇅ simgesi**:
+  - **Carileri yedekle (Excel):** tüm carileri bir `.xlsx` dosyasına kaydeder.
+  - **Excel'den içe aktar:** böyle bir dosyayı (ya da kendi listeni) geri yükler. İlk satır başlık olmalı: **Cari No**, **Ad / Ünvan**, isteğe bağlı Telefon, E-posta, Adres, Vergi No, Not. Aynı numaralı cari varsa güncellenir, yoksa eklenir.
 
 ### İşler
 - **+ Yeni iş** → **Cari No** kutusuna numarayı yaz: müşteri adı ve telefonu kendiliğinden gelir. Numarayı bilmiyorsan **Cari seç**, cari yoksa **Yeni cari**.
@@ -78,14 +82,25 @@ Uygulamada üç sayfa var: **İşler**, **Cariler** ve **Malzemeler** (bilgisaya
   - **Dosyalar:** fotoğraf, PDF, çizim (DWG/STEP), Excel... her türlü dosya. Eklenen dosyalar buluta **yedeklenir** ve diğer cihazlara iner. Dosyaya dokununca açılır.
 - Bilgisayardaki tabloda hücreye tıklayarak sadece o bilgiyi değiştirebilirsin (Excel gibi). Sütun başlığına tıklayınca sıralanır.
 - Teslim tarihi geçmiş işler kırmızı görünür.
+- İş ekranındaki **yazıcı simgesi** o işin çıktısını (bilgiler, revizyonlar, dosya listesi) **PDF, Excel ya da Word** olarak verir.
 
-### Malzemeler
-- **+ Yeni malzeme** ile stok kartı aç: kod, ad, birim, asgari stok, birim fiyat.
-- **Giriş (+)** ve **Çıkış (−)** düğmeleriyle hareket kaydet. Çıkışta hangi iş için kullanıldığını seçebilirsin.
-- Stok, hareketlerden hesaplanır; asgari stoğun altına düşenler kırmızı görünür ve **Azalanlar** filtresiyle listelenir.
+### Mesajlar ve Üyeler
+- **Mesajlar:** tüm ekibin ortak sohbeti. Bu sayfa açıkken mesajlar birkaç saniyede gelir; başka sayfadayken menüde okunmamış sayısı görünür. Kendi mesajına uzun basarak (bilgisayarda sağ tık) silebilirsin.
+- **Üyeler:** uygulamaya giriş yapmış herkes (ad, görev, telefon, son giriş). Kendi satırındaki kalemle adını, görevini ve telefonunu düzenle; mesajlarda bu ad görünür.
+- Yeni üye eklemek için 2. bölümdeki gibi Supabase'de kullanıcı aç. Kişi ilk girişinde listeye düşer.
+- İkisi de bulut bağlantısı ister; "Sadece bu cihaz" modunda kapalıdır.
+
+### Çöp kutusu
+- Silinen iş, cari, revizyon, mesaj ve dosyalar hemen yok olmaz: **⋮ → Çöp kutusu**'na gider ve **30 gün** bekler.
+- Çöp kutusunda **Geri al** ile geri getirebilir, **Kalıcı sil** ya da **Boşalt** ile hemen silebilirsin.
+- 30 günü dolanlar bulut dahil her yerden kendiliğinden silinir.
+
+### Komple yedek
+- **⋮ → Yedek al / geri yükle → Yedek al:** tüm işler, cariler, revizyonlar, mesajlar ve **eklenen dosyalar** tek bir `.zip` dosyasına kaydedilir. Bunu ara sıra bir USB belleğe ya da Google Drive'a koy.
+- **Yedek dosyası seç:** bir yedeği geri yükler. Yedekteki kayıtlar mevcut olanların üstüne yazılır, yedekte olmayan yeni kayıtlara dokunulmaz. Geri yüklenen bilgiler buluta ve diğer cihazlara da gider.
 
 ### Excel'e aktarma
-Her sayfanın üstündeki tablo simgesi o sayfayı `.xlsx` dosyasına kaydeder (Malzemeler'de stok hareketleri ikinci sayfadadır). Bilgisayarda kaydetme yerini sorar, telefonda paylaşma menüsü açılır.
+Her sayfanın üstündeki tablo simgesi o sayfayı `.xlsx` dosyasına kaydeder. Bilgisayarda kaydetme yerini sorar, telefonda paylaşma menüsü açılır.
 
 ### Tema
 Sağ üstteki **⋮ → Tema** ile **Açık** (kahve tonları), **Koyu** (siyah) ya da **Cihaza göre** seçebilirsin.

@@ -17,6 +17,8 @@ abstract class RemoteStore {
   Future<void> upsert(Rec rec);
   Future<void> uploadFile(String remotePath, Uint8List bytes);
   Future<Uint8List> downloadFile(String remotePath);
+  Future<void> deleteRecords(List<String> ids);
+  Future<void> deleteFiles(List<String> paths);
 }
 
 class SupabaseRemoteStore implements RemoteStore {
@@ -62,6 +64,18 @@ class SupabaseRemoteStore implements RemoteStore {
   }
 
   @override
+  Future<void> deleteRecords(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await client.from('records').delete().inFilter('id', ids);
+  }
+
+  @override
+  Future<void> deleteFiles(List<String> paths) async {
+    if (paths.isEmpty) return;
+    await client.storage.from(bucket).remove(paths);
+  }
+
+  @override
   Future<Uint8List> downloadFile(String remotePath) =>
       client.storage.from(bucket).download(remotePath);
 }
@@ -92,12 +106,26 @@ class SyncService extends ChangeNotifier {
   /// kayıtların kaçmamasını sağlar. Birleştirme tekrarlara karşı güvenli.
   static const _overlap = Duration(minutes: 2);
 
+  Duration _interval = const Duration(seconds: 60);
+
+  /// Mesajlar ekranı açıkken daha sık eşitler.
+  void setFastMode(bool fast) {
+    final want = Duration(seconds: fast ? 5 : 60);
+    if (want == _interval) return;
+    _interval = want;
+    if (_remote != null) {
+      _timer?.cancel();
+      _timer = Timer.periodic(_interval, (_) => syncNow());
+      if (fast) syncNow();
+    }
+  }
+
   void start(RemoteStore remote) {
     stop();
     _remote = remote;
     state = SyncState.idle;
     db.addListener(_onLocalChange);
-    _timer = Timer.periodic(const Duration(seconds: 60), (_) => syncNow());
+    _timer = Timer.periodic(_interval, (_) => syncNow());
     try {
       _connSub = Connectivity().onConnectivityChanged.listen((r) {
         if (!r.contains(ConnectivityResult.none)) syncNow();
@@ -121,7 +149,7 @@ class SyncService extends ChangeNotifier {
   void _onLocalChange() {
     if (_running) return; // kendi yazdıklarımız
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 2), syncNow);
+    _debounce = Timer(const Duration(milliseconds: 800), syncNow);
   }
 
   Future<void> syncNow() async {
@@ -199,7 +227,29 @@ class SyncService extends ChangeNotifier {
       await db.markClean(rec);
     }
 
-    // 3) Başka cihazlardan gelen dosyaları indir.
+    // 3) Çöp kutusundan kalıcı silinenleri buluttan da sil.
+    await db.purgeExpired();
+    final recDel = await db.pendingRecordDeletes();
+    if (recDel.isNotEmpty) {
+      await remote.deleteRecords(recDel);
+      await db.clearRecordDeletes(recDel);
+    }
+    final fileDel = await db.pendingStorageDeletes();
+    if (fileDel.isNotEmpty) {
+      try {
+        await remote.deleteFiles(fileDel);
+      } on StorageException {
+        // zaten silinmiş olabilir
+      }
+      await db.clearStorageDeletes(fileDel);
+    }
+    // Süresi dolup bu turda silinen kayıtların değişen dosya listelerini gönder.
+    for (final rec in await db.dirtyRecords()) {
+      await remote.upsert(rec);
+      await db.markClean(rec);
+    }
+
+    // 4) Başka cihazlardan gelen dosyaları indir.
     for (final f in await db.filesToDownload()) {
       try {
         final bytes = await remote.downloadFile(f.remotePath!);

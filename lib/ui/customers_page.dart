@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:file_selector/file_selector.dart';
+
+import '../data/customer_import.dart';
 import '../data/excel_export.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
@@ -78,12 +81,64 @@ class _CustomersPageState extends State<CustomersPage> {
     if (path != null && mounted) showSnack(context, 'Cariler Excel\'e aktarıldı.');
   }
 
+  Future<void> _backup() async {
+    if (_all.isEmpty) return showSnack(context, 'Yedeklenecek cari yok.');
+    final path = await saveXlsx('cari_yedek', [customersSheet(_all)]);
+    if (path != null && mounted) {
+      showSnack(context, '${_all.length} cari yedeklendi.');
+    }
+  }
+
+  Future<void> _import() async {
+    final ok = await confirm(
+        context,
+        'Excel\'den cari içe aktar',
+        'İlk satırı başlık olan bir Excel dosyası seç. "Cari No" ve '
+            '"Ad / Ünvan" sütunları gerekli; Telefon, E-posta, Adres, '
+            'Vergi No, Notlar isteğe bağlı. Aynı numaralı cari varsa '
+            'güncellenir. Cari yedeği dosyası da bu biçimdedir.',
+        yes: 'Dosya seç');
+    if (!ok) return;
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'Excel', extensions: ['xlsx']),
+    ]);
+    if (file == null) return;
+    try {
+      final r = await importCustomersXlsx(
+          services.db, services.repo, await file.readAsBytes());
+      if (mounted) {
+        showSnack(context,
+            '${r.added} cari eklendi, ${r.updated} güncellendi${r.skipped > 0 ? ', ${r.skipped} satır atlandı' : ''}.');
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, 'İçe aktarılamadı: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _visible;
     final wide = isWide(context);
     return Scaffold(
-      appBar: pageAppBar(context, 'Cariler', onExport: _export),
+      appBar: pageAppBar(context, 'Cariler', onExport: _export, extra: [
+        PopupMenuButton<String>(
+          tooltip: 'Yedekle / içe aktar',
+          icon: const Icon(Icons.import_export),
+          onSelected: (v) => v == 'backup' ? _backup() : _import(),
+          itemBuilder: (_) => const [
+            PopupMenuItem(
+                value: 'backup',
+                child: ListTile(
+                    leading: Icon(Icons.backup_outlined),
+                    title: Text('Carileri yedekle (Excel)'))),
+            PopupMenuItem(
+                value: 'import',
+                child: ListTile(
+                    leading: Icon(Icons.upload_file),
+                    title: Text('Excel\'den içe aktar'))),
+          ],
+        ),
+      ]),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'customer',
         onPressed: () => _open(null),

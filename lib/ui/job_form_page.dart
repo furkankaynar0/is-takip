@@ -15,6 +15,8 @@ import 'common.dart';
 import 'customer_form_page.dart';
 import 'customer_picker.dart';
 import 'format.dart';
+import 'output.dart';
+import '../data/reports.dart';
 
 /// Yeni iş ekleme ya da var olan işi düzenleme ekranı: Bilgiler, Revizyonlar
 /// ve Dosyalar sekmeleri.
@@ -186,7 +188,8 @@ class _JobFormPageState extends State<JobFormPage> {
 
   Future<void> _delete() async {
     final ok = await confirm(context, 'Bu iş silinsin mi?',
-        'Silinen iş tüm cihazlardan kalkar.', yes: 'Sil');
+        'İş çöp kutusuna taşınır, 30 gün içinde geri alınabilir.',
+        yes: 'Sil');
     if (!ok) return;
     await services.db.delete(_job.rec);
     if (mounted) Navigator.of(context).pop();
@@ -263,12 +266,20 @@ class _JobFormPageState extends State<JobFormPage> {
   static String _two(int n) => n.toString().padLeft(2, '0');
 
   Future<void> _removeFile(Attachment f) async {
-    final ok = await confirm(
-        context, 'Dosya silinsin mi?', '"${f.name}" tüm cihazlardan kalkar.',
+    final ok = await confirm(context, 'Dosya silinsin mi?',
+        '"${f.name}" çöp kutusuna taşınır, 30 gün içinde geri alınabilir.',
         yes: 'Sil');
     if (!ok) return;
-    await services.db.removeFile(f);
+    await services.db.trashFile(f);
     await services.db.save(_job.rec);
+  }
+
+  Future<Report?> _report() async {
+    if (_changed || _isNew) {
+      if (!await _save(stay: true)) return null;
+    }
+    _applyFields();
+    return jobReport(_job, _revisions, _files);
   }
 
   Future<void> _openFile(Attachment f) async {
@@ -314,6 +325,7 @@ class _JobFormPageState extends State<JobFormPage> {
           appBar: AppBar(
             title: Text(_isNew ? 'Yeni iş' : 'İş'),
             actions: [
+              OutputButton(report: _report),
               if (!_isNew)
                 IconButton(
                   tooltip: 'Sil',

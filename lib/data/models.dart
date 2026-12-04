@@ -189,3 +189,56 @@ class MaterialMove extends Model {
   String get author => rec.s('author');
   set author(String v) => rec.data['author'] = v;
 }
+
+/// Uygulamayı kullanan kişi. Kimliği Supabase hesabının kimliğidir; ilk
+/// girişte kendiliğinden oluşur.
+class Member extends Model {
+  Member(super.rec);
+
+  factory Member.create(String userId, String email) {
+    final m = Member(Rec(table: Tables.members, id: userId));
+    m.email = email;
+    m.name = email.split('@').first;
+    return m;
+  }
+
+  Member copy() => Member(rec.copy());
+
+  String get email => rec.s('email');
+  set email(String v) => rec.data['email'] = v;
+  String get name => rec.s('name');
+  set name(String v) => rec.data['name'] = v;
+  String get role => rec.s('role');
+  set role(String v) => rec.data['role'] = v;
+  String get phone => rec.s('phone');
+  set phone(String v) => rec.data['phone'] = v;
+  DateTime? get lastSeen => rec.t('last_seen');
+  set lastSeen(DateTime? v) => rec.setT('last_seen', v);
+}
+
+/// Ekip içi mesaj.
+class Message extends Model {
+  Message(super.rec);
+
+  factory Message.create(String text, String authorId, String authorName) {
+    final m = Message(Rec(table: Tables.messages, id: newId()));
+    m.text = text;
+    m.authorId = authorId;
+    m.authorName = authorName;
+    m.sentAt = DateTime.now();
+    return m;
+  }
+
+  String get text => rec.s('text');
+  set text(String v) => rec.data['text'] = v;
+  String get authorId => rec.s('author_id');
+  set authorId(String v) => rec.data['author_id'] = v;
+  String get authorName => rec.s('author_name');
+  set authorName(String v) => rec.data['author_name'] = v;
+  DateTime get sentAt => rec.t('sent_at') ?? rec.updatedAt;
+  set sentAt(DateTime v) => rec.setT('sent_at', v);
+  String get jobId => rec.s('job_id');
+  set jobId(String v) => rec.data['job_id'] = v;
+  String get jobLabel => rec.s('job_label');
+  set jobLabel(String v) => rec.data['job_label'] = v;
+}

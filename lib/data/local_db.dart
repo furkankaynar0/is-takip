@@ -20,10 +20,14 @@ class LocalDb extends ChangeNotifier {
     final db = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 2,
-        onCreate: (db, version) async => _createV2(db),
+        version: 3,
+        onCreate: (db, version) async {
+          await _createV2(db);
+          await _migrateV2toV3(db);
+        },
         onUpgrade: (db, oldV, newV) async {
           if (oldV < 2) await _migrateV1toV2(db);
+          if (oldV < 3) await _migrateV2toV3(db);
         },
       ),
     );
@@ -52,6 +56,11 @@ class LocalDb extends ChangeNotifier {
     await db.execute('CREATE INDEX files_owner ON files (owner_id)');
     await db.execute(
         'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
+  }
+
+  /// Silinen dosyalar çöp kutusunda bekler.
+  static Future<void> _migrateV2toV3(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE files ADD COLUMN deleted_at TEXT');
   }
 
   /// İlk sürümdeki iş ve fotoğraf tablolarını yeni genel yapıya taşır.
@@ -139,8 +148,7 @@ class LocalDb extends ChangeNotifier {
   Future<void> save(Rec rec) async {
     rec.updatedAt = DateTime.now();
     rec.dirty = true;
-    final paths = await _remoteFilePaths(rec.id);
-    if (paths.isNotEmpty || rec.data.containsKey('files')) rec.files = paths;
+    await _applyFileLists(rec);
     await _db.insert('records', _toRow(rec),
         conflictAlgorithm: ConflictAlgorithm.replace);
     notifyListeners();
@@ -166,6 +174,8 @@ class LocalDb extends ChangeNotifier {
 
   /// Buluttan gelen bir kaydı yerelle birleştirir: son değiştirilen kazanır.
   Future<void> mergeRemote(Rec remote) async {
+    // Bu cihazda kalıcı silinmiş, buluttan silinmeyi bekliyor: geri getirme.
+    if ((await pendingRecordDeletes()).contains(remote.id)) return;
     final local = await get(remote.id);
     if (local != null &&
         local.dirty &&
@@ -178,24 +188,56 @@ class LocalDb extends ChangeNotifier {
           .query('files', where: 'owner_id = ?', whereArgs: [remote.id]);
       final localFiles = rows.map(Attachment.fromMap).toList();
       final remoteFiles = remote.files;
+      final remoteTrash = {
+        for (final t in ((remote.data['trash'] as List?) ?? const []))
+          (t as Map)['p'] as String: DateTime.parse(t['at'] as String).toLocal(),
+      };
       var hasPending = false;
       for (final f in localFiles) {
         if (f.remotePath == null) {
-          hasPending = true; // henüz yüklenmemiş, koru
-        } else if (!remoteFiles.contains(f.remotePath)) {
+          if (f.deletedAt == null) hasPending = true; // henüz yüklenmemiş
+        } else if (remoteFiles.contains(f.remotePath)) {
+          if (f.deletedAt != null) {
+            await txn.update('files', {'deleted_at': null},
+                where: 'id = ?', whereArgs: [f.id]);
+          }
+        } else if (remoteTrash.containsKey(f.remotePath)) {
+          if (f.deletedAt == null) {
+            await txn.update(
+                'files',
+                {
+                  'deleted_at':
+                      remoteTrash[f.remotePath]!.toUtc().toIso8601String()
+                },
+                where: 'id = ?',
+                whereArgs: [f.id]);
+          }
+        } else {
           await txn.delete('files', where: 'id = ?', whereArgs: [f.id]);
           _deleteFile(f.localPath);
         }
       }
       final known = localFiles.map((e) => e.remotePath).toSet();
-      for (final path in remoteFiles) {
-        if (known.contains(path)) continue;
+      Future<void> addKnown(String path, DateTime? deletedAt) async {
+        if (known.contains(path)) return;
         final (id, name) = Attachment.parseRemote(path);
         await txn.insert(
             'files',
-            Attachment(id: id, ownerId: remote.id, name: name, remotePath: path)
+            Attachment(
+                    id: id,
+                    ownerId: remote.id,
+                    name: name,
+                    remotePath: path,
+                    deletedAt: deletedAt)
                 .toMap(),
             conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+
+      for (final path in remoteFiles) {
+        await addKnown(path, null);
+      }
+      for (final e in remoteTrash.entries) {
+        await addKnown(e.key, e.value);
       }
       remote.dirty = hasPending;
       await txn.insert('records', _toRow(remote),
@@ -204,17 +246,115 @@ class LocalDb extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Çöp kutusundaki kayıtlar (en yeni silinen önce).
+  Future<List<Rec>> trashed() async {
+    final rows = await _db.query('records',
+        where: 'deleted = 1', orderBy: 'updated_at DESC');
+    return rows.map(_fromRow).toList();
+  }
+
+  Future<void> restore(Rec rec) async {
+    rec.deleted = false;
+    await save(rec);
+  }
+
+  /// Kaydı ve dosyalarını cihazdan kalıcı siler; buluttaki dosyalar bir
+  /// sonraki eşitlemede silinir. Buluttaki kayıt [SyncService] tarafından
+  /// silinir.
+  Future<void> purge(Rec rec) async {
+    final rows =
+        await _db.query('files', where: 'owner_id = ?', whereArgs: [rec.id]);
+    final remote = <String>[];
+    for (final f in rows.map(Attachment.fromMap)) {
+      _deleteFile(f.localPath);
+      if (f.remotePath != null) remote.add(f.remotePath!);
+    }
+    await _db.delete('files', where: 'owner_id = ?', whereArgs: [rec.id]);
+    await _db.delete('records', where: 'id = ?', whereArgs: [rec.id]);
+    if (remote.isNotEmpty) await _queueStorageDelete(remote);
+    await _queueRecordDelete(rec.id);
+    notifyListeners();
+  }
+
+  Future<void> _queueRecordDelete(String id) async {
+    final cur = await getMeta('record_delete');
+    final list = cur == null
+        ? <String>[]
+        : (jsonDecode(cur) as List).cast<String>().toList();
+    list.add(id);
+    await setMeta('record_delete', jsonEncode(list));
+  }
+
+  Future<List<String>> pendingRecordDeletes() async {
+    final cur = await getMeta('record_delete');
+    return cur == null ? [] : (jsonDecode(cur) as List).cast<String>();
+  }
+
+  Future<void> clearRecordDeletes(List<String> done) async {
+    final rest = (await pendingRecordDeletes())
+        .where((e) => !done.contains(e))
+        .toList();
+    await setMeta('record_delete', jsonEncode(rest));
+  }
+
+  /// 30 günden eski çöpleri kalıcı siler.
+  Future<int> purgeExpired({Duration keep = const Duration(days: 30)}) async {
+    final limit = DateTime.now().subtract(keep);
+    var n = 0;
+    for (final r in await trashed()) {
+      if (r.updatedAt.isBefore(limit)) {
+        await purge(r);
+        n++;
+      }
+    }
+    final owners = <String>{};
+    for (final f in await trashedFiles()) {
+      if (f.deletedAt!.isBefore(limit)) {
+        await removeFile(f);
+        owners.add(f.ownerId);
+        n++;
+      }
+    }
+    for (final id in owners) {
+      final rec = await get(id);
+      if (rec != null) await save(rec);
+    }
+    return n;
+  }
+
+  /// Yedekleme için her şey (silinenler dahil).
+  Future<List<Rec>> everything() async =>
+      (await _db.query('records')).map(_fromRow).toList();
+
+  Future<List<Attachment>> allFiles() async =>
+      (await _db.query('files')).map(Attachment.fromMap).toList();
+
+  /// Yedekten gelen kaydı yazar (son değişiklik olarak işaretlenir).
+  Future<void> putRestored(Rec rec) async {
+    await _db.insert('records', _toRow(rec),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   // ---------------- Dosyalar ----------------
 
   Future<List<Attachment>> filesOf(String ownerId) async {
     final rows = await _db.query('files',
-        where: 'owner_id = ?', whereArgs: [ownerId], orderBy: 'rowid');
+        where: 'owner_id = ? AND deleted_at IS NULL',
+        whereArgs: [ownerId],
+        orderBy: 'rowid');
+    return rows.map(Attachment.fromMap).toList();
+  }
+
+  /// Çöp kutusundaki dosyalar.
+  Future<List<Attachment>> trashedFiles() async {
+    final rows = await _db.query('files',
+        where: 'deleted_at IS NOT NULL', orderBy: 'deleted_at DESC');
     return rows.map(Attachment.fromMap).toList();
   }
 
   Future<Map<String, int>> fileCounts() async => {
-        for (final r in await _db.rawQuery(
-            'SELECT owner_id, COUNT(*) AS n FROM files GROUP BY owner_id'))
+        for (final r in await _db.rawQuery('SELECT owner_id, COUNT(*) AS n '
+            'FROM files WHERE deleted_at IS NULL GROUP BY owner_id'))
           r['owner_id'] as String: r['n'] as int,
       };
 
@@ -224,10 +364,46 @@ class LocalDb extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Dosyayı çöp kutusuna taşır (30 gün sonra kalıcı silinir).
+  Future<void> trashFile(Attachment f) async {
+    f.deletedAt = DateTime.now();
+    await updateFile(f);
+    notifyListeners();
+  }
+
+  Future<void> restoreFile(Attachment f) async {
+    f.deletedAt = null;
+    await updateFile(f);
+    notifyListeners();
+  }
+
+  /// Dosyayı kalıcı siler. Buluttaki kopyası bir sonraki eşitlemede silinir.
   Future<void> removeFile(Attachment f) async {
     await _db.delete('files', where: 'id = ?', whereArgs: [f.id]);
     _deleteFile(f.localPath);
+    if (f.remotePath != null) await _queueStorageDelete([f.remotePath!]);
     notifyListeners();
+  }
+
+  Future<void> _queueStorageDelete(List<String> paths) async {
+    final cur = await getMeta('storage_delete');
+    final list = cur == null
+        ? <String>[]
+        : (jsonDecode(cur) as List).cast<String>().toList();
+    list.addAll(paths);
+    await setMeta('storage_delete', jsonEncode(list));
+  }
+
+  Future<List<String>> pendingStorageDeletes() async {
+    final cur = await getMeta('storage_delete');
+    return cur == null ? [] : (jsonDecode(cur) as List).cast<String>();
+  }
+
+  Future<void> clearStorageDeletes(List<String> done) async {
+    final rest = (await pendingStorageDeletes())
+        .where((e) => !done.contains(e))
+        .toList();
+    await setMeta('storage_delete', jsonEncode(rest));
   }
 
   Future<void> updateFile(Attachment f) async {
@@ -236,34 +412,50 @@ class LocalDb extends ChangeNotifier {
 
   Future<List<Attachment>> filesToUpload(String ownerId) async {
     final rows = await _db.query('files',
-        where:
-            'owner_id = ? AND remote_path IS NULL AND local_path IS NOT NULL',
+        where: 'owner_id = ? AND remote_path IS NULL '
+            'AND local_path IS NOT NULL AND deleted_at IS NULL',
         whereArgs: [ownerId]);
     return rows.map(Attachment.fromMap).toList();
   }
 
   Future<List<Attachment>> filesToDownload() async {
     final rows = await _db.query('files',
-        where: 'local_path IS NULL AND remote_path IS NOT NULL');
+        where: 'local_path IS NULL AND remote_path IS NOT NULL '
+            'AND deleted_at IS NULL');
     return rows.map(Attachment.fromMap).toList();
   }
 
   /// Dosyalar yüklendikten sonra kaydın bulut dosya listesini günceller.
   Future<void> refreshFileList(Rec rec) async {
-    final paths = await _remoteFilePaths(rec.id);
-    if (paths.isEmpty && !rec.data.containsKey('files')) return;
-    rec.files = paths;
+    if (!await _applyFileLists(rec)) return;
     await _db.update('records', {'data': jsonEncode(rec.data)},
         where: 'id = ?', whereArgs: [rec.id]);
   }
 
-  Future<List<String>> _remoteFilePaths(String ownerId) async {
+  /// Kayda bulut dosya listesini (files) ve çöpteki dosyaları (trash) yazar.
+  Future<bool> _applyFileLists(Rec rec) async {
     final rows = await _db.query('files',
-        columns: ['remote_path'],
         where: 'owner_id = ? AND remote_path IS NOT NULL',
-        whereArgs: [ownerId],
+        whereArgs: [rec.id],
         orderBy: 'rowid');
-    return rows.map((r) => r['remote_path'] as String).toList();
+    if (rows.isEmpty &&
+        !rec.data.containsKey('files') &&
+        !rec.data.containsKey('trash')) {
+      return false;
+    }
+    final files = <String>[];
+    final trash = <Map<String, String>>[];
+    for (final r in rows.map(Attachment.fromMap)) {
+      if (r.deletedAt == null) {
+        files.add(r.remotePath!);
+      } else {
+        trash.add(
+            {'p': r.remotePath!, 'at': r.deletedAt!.toUtc().toIso8601String()});
+      }
+    }
+    rec.files = files;
+    rec.data['trash'] = trash;
+    return true;
   }
 
   void _deleteFile(String? path) {

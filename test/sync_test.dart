@@ -1,7 +1,13 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:is_takip/data/backup.dart';
+import 'package:is_takip/data/customer_import.dart';
+import 'package:is_takip/data/reports.dart';
 import 'package:is_takip/data/excel_export.dart';
 import 'package:is_takip/data/local_db.dart';
 import 'package:is_takip/data/models.dart';
@@ -9,6 +15,7 @@ import 'package:is_takip/data/record.dart';
 import 'package:is_takip/data/repo.dart';
 import 'package:is_takip/data/sync_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 
 /// Bellekte çalışan sahte bulut: Supabase'deki tetikleyicinin davranışını
 /// (eski tarihli güncellemeyi yok say, server_updated_at ata) taklit eder.
@@ -50,7 +57,29 @@ class FakeRemote implements RemoteStore {
       files[path] = bytes;
 
   @override
-  Future<Uint8List> downloadFile(String path) async => files[path]!;
+  Future<Uint8List> downloadFile(String path) async {
+    final f = files[path];
+    if (f == null) {
+      print('eksik dosya istendi: $path');
+      throw const StorageException('Object not found', statusCode: '404');
+    }
+    return f;
+  }
+
+  @override
+  Future<void> deleteRecords(List<String> ids) async {
+    for (final id in ids) {
+      rows.remove(id);
+      serverTime.remove(id);
+    }
+  }
+
+  @override
+  Future<void> deleteFiles(List<String> paths) async {
+    for (final p in paths) {
+      files.remove(p);
+    }
+  }
 }
 
 Job newJob(String name) => Job.create()..customerName = name;
@@ -213,5 +242,101 @@ void main() {
     expect(safeFileName('Çizim Ölçü (son).dwg'), 'Cizim_Olcu__son_.dwg');
     expect(Attachment.parseRemote('job/f1/a.pdf'), ('f1', 'a.pdf'));
     expect(Attachment.parseRemote('job/p1.jpg'), ('p1', 'p1.jpg'));
+  });
+
+  test('çöp kutusu: geri alınır, 30 gün sonra her yerden silinir', () async {
+    final remote = FakeRemote();
+    final (phone, phoneSync, phoneRepo) = await device('phone');
+    final (pc, pcSync, pcRepo) = await device('pc');
+    final job = newJob('Çöp');
+    final file = File('${tmp.path}/phone/a.txt')..writeAsBytesSync([7]);
+    await phone.addFile(Attachment(
+        id: 'f9', ownerId: job.id, name: 'a.txt', localPath: file.path));
+    await phone.save(job.rec);
+    await phoneSync.runOnce(remote);
+    await pcSync.runOnce(remote);
+
+    await phone.delete((await phone.get(job.id))!);
+    expect(await phoneRepo.jobs(), isEmpty);
+    expect((await phone.trashed()).single.id, job.id);
+    await phone.restore((await phone.get(job.id))!);
+    expect(await phoneRepo.jobs(), hasLength(1));
+
+    await phone.delete((await phone.get(job.id))!);
+    await phoneSync.runOnce(remote);
+    await pcSync.runOnce(remote);
+    expect(await pcRepo.jobs(), isEmpty);
+    expect(await pc.trashed(), hasLength(1));
+
+    // 30 gün geçmiş gibi: süreyi sıfır ver.
+    expect(await phone.purgeExpired(keep: Duration.zero), 1);
+    await phoneSync.runOnce(remote);
+    expect(remote.rows, isEmpty);
+    expect(remote.files, isEmpty);
+    expect(await phone.trashed(), isEmpty);
+    await pc.purgeExpired(keep: Duration.zero);
+    await pcSync.runOnce(remote);
+    expect(await pc.trashed(), isEmpty);
+  });
+
+  test('komple yedek alınır ve boş cihaza geri yüklenir', () async {
+    final (phone, _, _) = await device('phone');
+    final (pc, _, pcRepo) = await device('pc');
+    final c = Customer.create('1005')..name = 'Yedek Cari';
+    await phone.save(c.rec);
+    final job = newJob('x')..applyCustomer(c);
+    final file = File('${tmp.path}/phone/resim.jpg')..writeAsBytesSync([1, 9]);
+    await phone.addFile(Attachment(
+        id: 'f2', ownerId: job.id, name: 'resim.jpg', localPath: file.path));
+    await phone.save(job.rec);
+
+    final zip = await buildBackup(phone);
+    final res = await restoreBackup(pc, zip, '${tmp.path}/pc');
+    expect(res.records, 2);
+    expect(res.files, 1);
+    expect((await pcRepo.jobs()).single.customerName, 'Yedek Cari');
+    final f = (await pc.filesOf(job.id)).single;
+    expect(File(f.localPath!).readAsBytesSync(), [1, 9]);
+    expect(await pc.dirtyRecords(), hasLength(2));
+  });
+
+  test('cari Excel yedeği geri içe aktarılır', () async {
+    final (phone, _, repo) = await device('phone');
+    final (pc, _, pcRepo) = await device('pc');
+    await phone.save((Customer.create('1001')
+          ..name = 'Ali Usta'
+          ..phone = '0555')
+        .rec);
+    await phone.save((Customer.create('1002')..name = 'Veli Kalıp').rec);
+    final bytes = buildXlsx([customersSheet(await repo.customers())]);
+    final r1 = await importCustomersXlsx(pc, pcRepo, bytes);
+    expect(r1.added, 2);
+    final r2 = await importCustomersXlsx(pc, pcRepo, bytes);
+    expect(r2.added, 0);
+    expect(r2.updated, 2);
+    expect((await pcRepo.customerByNo('1001'))!.phone, '0555');
+  });
+
+  test('iş ve cari çıktısı PDF, Excel ve Word olarak oluşur', () async {
+    await initializeDateFormatting('tr_TR');
+    final c = Customer.create('1001')..name = 'Şükrü Öztürk';
+    final j = newJob('x')
+      ..applyCustomer(c)
+      ..description = 'Kalıp tamiri'
+      ..price = 1500;
+    for (final r in [
+      jobReport(j, [Revision.create(j.id, 1)..description = 'İlk'], []),
+      customerReport(c, [j]),
+    ]) {
+      final pdf = await renderPdf(r,
+          font: File('assets/fonts/DejaVuSans.ttf').readAsBytesSync(),
+          bold: File('assets/fonts/DejaVuSans-Bold.ttf').readAsBytesSync());
+      expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+      final docx = ZipDecoder().decodeBytes(renderDocx(r));
+      final xml =
+          utf8.decode(docx.findFile('word/document.xml')!.content as List<int>);
+      expect(xml, contains('Şükrü Öztürk'));
+      expect(renderXlsx(r).length, greaterThan(1000));
+    }
   });
 }

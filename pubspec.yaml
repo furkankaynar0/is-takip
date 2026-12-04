@@ -50,6 +50,8 @@ dependencies:
   share_plus: ^13.3.1
   connectivity_plus: ^7.3.2
   open_filex: ^5.0.0
+  pdf: ^3.12.0
+  archive: ^3.6.1
 
 dev_dependencies:
   flutter_test:
@@ -77,6 +79,8 @@ flutter:
     - assets/logo/logo_full.png
     - assets/logo/logo_full_dark.png
     - assets/logo/mark.png
+    - assets/fonts/DejaVuSans.ttf
+    - assets/fonts/DejaVuSans-Bold.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -120,8 +124,9 @@ flutter_launcher_icons:
   android: true
   adaptive_icon_background: "#FFFFFF" # sonra şeffaf yapılıyor (colors.xml)
   adaptive_icon_foreground: "assets/logo/icon.png"
+  adaptive_icon_foreground_inset: 8 # logo daha büyük görünsün
   min_sdk_android: 21
   windows:
     generate: true
-    image_path: "assets/logo/icon.png"
+    image_path: "assets/logo/icon_windows.png"
     icon_size: 256

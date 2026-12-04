@@ -44,10 +44,15 @@ jobs:
       - run: flutter test
       - run: flutter build apk --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
       - run: mv build/app/outputs/flutter-apk/app-release.apk IsTakip-Android.apk
+      # Modern (64 bit) telefonlar için daha küçük dosya
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+      - run: mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk IsTakip-Android-kucuk.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: IsTakip-Android.apk
+          path: |
+            IsTakip-Android.apk
+            IsTakip-Android-kucuk.apk
 
   windows:
     runs-on: windows-latest
@@ -92,8 +97,9 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: İş Takip 1.0.${{ github.run_number }}
           body: |
-            **Android:** IsTakip-Android.apk dosyasını telefona indirip aç.
+            **Android:** IsTakip-Android-kucuk.apk (çoğu telefon) ya da IsTakip-Android.apk (eski telefonlar) dosyasını telefona indirip aç.
             **Windows:** IsTakip-Kurulum.exe dosyasını indirip çalıştır.
           files: |
             IsTakip-Android.apk
+            IsTakip-Android-kucuk.apk
             IsTakip-Kurulum.exe

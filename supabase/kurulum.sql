@@ -40,6 +40,11 @@ create trigger records_before_write
 -- 3) Yalnız giriş yapmış kullanıcılar (senin eklediğin hesaplar) erişebilir.
 alter table public.records enable row level security;
 
+-- Yeni projelerde tablolara API erişimi otomatik verilmeyebilir; giriş yapan
+-- kullanıcılara açıkça ver (satır güvenliği yine de geçerlidir).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.records to authenticated;
+
 drop policy if exists "Girisli kullanicilar kayitlari gorur" on public.records;
 create policy "Girisli kullanicilar kayitlari gorur"
   on public.records for all

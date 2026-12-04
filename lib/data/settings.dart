@@ -1,11 +1,28 @@
+import 'package:flutter/widgets.dart' show ValueNotifier;
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Supabase bağlantı bilgileri. Uygulama dosyası bunlar olmadan derlenir;
 /// kullanıcı ilk açılışta Ayarlar ekranından girer.
 class AppSettings {
-  AppSettings(this._prefs);
+  AppSettings(this._prefs)
+      : themeMode = ValueNotifier(_parseTheme(_prefs.getString('theme')));
 
   final SharedPreferences _prefs;
+
+  /// Açık, koyu ya da cihazın ayarına uyan tema.
+  final ValueNotifier<ThemeMode> themeMode;
+
+  static ThemeMode _parseTheme(String? v) => switch (v) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode.value = mode;
+    await _prefs.setString('theme', mode.name);
+  }
 
   static Future<AppSettings> load() async =>
       AppSettings(await SharedPreferences.getInstance());

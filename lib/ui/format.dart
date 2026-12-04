@@ -35,7 +35,10 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = statusColor(status);
+    var c = statusColor(status);
+    if (Theme.of(context).brightness == Brightness.dark) {
+      c = Color.lerp(c, Colors.white, 0.35)!;
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

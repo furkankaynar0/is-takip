@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../main.dart';
+import 'brand.dart';
 
 /// İlk açılış: bulut bilgilerini gir ya da yalnız bu cihazda kullan.
 /// Ayarlar ekranından da açılır.
@@ -46,8 +47,7 @@ class _SetupPageState extends State<SetupPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.cloud_sync_outlined,
-                    size: 64, color: theme.colorScheme.primary),
+                const Center(child: BrandLogo(width: 200)),
                 const SizedBox(height: 12),
                 Text(
                   'Telefon ve bilgisayarın aynı işleri görmesi için Supabase '

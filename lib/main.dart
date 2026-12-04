@@ -22,8 +22,24 @@ Future<void> main() async {
 class IsTakipApp extends StatelessWidget {
   const IsTakipApp({super.key});
 
+  /// Logodaki kırmızıdan türetilen renkler.
+  static ThemeData _theme(Brightness b) => ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFD7261E),
+          brightness: b,
+        ),
+        useMaterial3: true,
+      );
+
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: services.settings.themeMode,
+      builder: (context, mode, _) => _app(mode),
+    );
+  }
+
+  Widget _app(ThemeMode mode) {
     return MaterialApp(
       title: 'İş Takip',
       debugShowCheckedModeBanner: false,
@@ -33,10 +49,9 @@ class IsTakipApp extends StatelessWidget {
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1F6FB2)),
-        useMaterial3: true,
-      ),
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      themeMode: mode,
       home: ListenableBuilder(
         listenable: services,
         builder: (context, _) {

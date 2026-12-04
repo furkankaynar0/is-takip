@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../main.dart';
+import 'brand.dart';
 import 'setup_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -43,8 +44,7 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.assignment_outlined,
-                      size: 64, color: theme.colorScheme.primary),
+                  const Center(child: BrandLogo(width: 240)),
                   const SizedBox(height: 8),
                   Text('İş Takip',
                       textAlign: TextAlign.center,

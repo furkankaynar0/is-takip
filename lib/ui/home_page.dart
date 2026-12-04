@@ -4,6 +4,7 @@ import '../data/excel_export.dart';
 import '../data/job.dart';
 import '../data/sync_service.dart';
 import '../main.dart';
+import 'brand.dart';
 import 'format.dart';
 import 'inline_edit.dart';
 import 'job_form_page.dart';
@@ -130,7 +131,11 @@ class _HomePageState extends State<HomePage> {
     final visible = _visible;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('İş Takip'),
+        title: const Row(mainAxisSize: MainAxisSize.min, children: [
+          BrandMark(),
+          SizedBox(width: 10),
+          Text('İş Takip'),
+        ]),
         actions: [
           const _SyncIndicator(),
           IconButton(
@@ -439,6 +444,10 @@ class _SettingsMenu extends StatelessWidget {
           case 'cloud':
             await Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const SetupPage(fromSettings: true)));
+          case 'theme':
+            final mode = await pickThemeMode(
+                context, services.settings.themeMode.value);
+            if (mode != null) await services.settings.setThemeMode(mode);
           case 'logout':
             await services.signOut();
           case 'disconnect':
@@ -448,6 +457,7 @@ class _SettingsMenu extends StatelessWidget {
       itemBuilder: (_) => [
         if (email != null)
           PopupMenuItem(enabled: false, child: Text('Giriş: $email')),
+        const PopupMenuItem(value: 'theme', child: Text('Tema (açık / koyu)')),
         const PopupMenuItem(value: 'cloud', child: Text('Bulut ayarları')),
         if (email != null)
           const PopupMenuItem(value: 'logout', child: Text('Çıkış yap')),

@@ -79,8 +79,7 @@ class IsTakipApp extends StatelessWidget {
       dividerColor: scheme.outlineVariant,
       tabBarTheme: TabBarThemeData(
         labelColor: light ? Colors.white : scheme.primary,
-        unselectedLabelColor:
-            light ? Colors.white70 : const Color(0xFF9C8F84),
+        unselectedLabelColor: light ? Colors.white70 : const Color(0xFF9C8F84),
         indicatorColor: light ? const Color(0xFFEAD9C6) : scheme.primary,
         dividerColor: Colors.transparent,
       ),

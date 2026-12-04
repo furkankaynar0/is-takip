@@ -59,8 +59,13 @@ class SupabaseRemoteStore implements RemoteStore {
 
   @override
   Future<void> uploadFile(String remotePath, Uint8List bytes) async {
-    await client.storage.from(bucket).uploadBinary(remotePath, bytes,
-        fileOptions: const FileOptions(upsert: true));
+    await client.storage
+        .from(bucket)
+        .uploadBinary(
+          remotePath,
+          bytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
   }
 
   @override

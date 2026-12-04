@@ -25,6 +25,42 @@ class JobStatus {
   static const closed = [done, delivered, cancelled];
 }
 
+/// Para birimleri.
+class Currency {
+  static const tl = 'TRY', usd = 'USD', eur = 'EUR';
+  static const all = [tl, usd, eur];
+  static String of(String v) => all.contains(v) ? v : tl;
+  static String symbol(String c) => switch (c) {
+    usd => r'$',
+    eur => '€',
+    _ => '₺',
+  };
+  static String label(String c) => switch (c) {
+    usd => 'Dolar',
+    eur => 'Euro',
+    _ => 'TL',
+  };
+}
+
+/// Bir ücret kalemi: açıklama, adet, birim ücret.
+class PriceItem {
+  PriceItem({this.name = '', this.qty, this.unit});
+
+  String name;
+  double? qty;
+  double? unit;
+
+  double? get total => unit == null ? null : (qty ?? 1) * unit!;
+  bool get isEmpty => name.trim().isEmpty && unit == null;
+
+  Map<String, dynamic> toMap() => {'name': name, 'qty': qty, 'unit': unit};
+  factory PriceItem.fromMap(Map m) => PriceItem(
+    name: (m['name'] ?? '') as String,
+    qty: (m['qty'] as num?)?.toDouble(),
+    unit: (m['unit'] as num?)?.toDouble(),
+  );
+}
+
 /// İş kaydı. Müşteri bilgisi cari kaydından gelir; cari henüz yokken ya da
 /// silinse bile görünmesi için adı ve telefonu işin içinde de saklanır.
 class Job extends Model {
@@ -57,8 +93,42 @@ class Job extends Model {
   String get status =>
       rec.s('status').isEmpty ? JobStatus.waiting : rec.s('status');
   set status(String v) => rec.data['status'] = v;
+
+  /// Toplam ücret (kalemlerin toplamı). Listeler ve raporlar bunu kullanır.
   double? get price => rec.d('price');
   set price(double? v) => rec.data['price'] = v;
+
+  /// Para birimi: TRY, USD ya da EUR.
+  String get currency => Currency.of(rec.s('currency'));
+  set currency(String v) => rec.data['currency'] = v;
+
+  /// Ücret kalemleri (adet × birim ücret). Eski kayıtlarda kalem yoksa ve
+  /// ücret varsa tek kalem gibi gösterilir.
+  List<PriceItem> get items {
+    final raw = rec.data['items'];
+    if (raw is List && raw.isNotEmpty) {
+      return [for (final e in raw) PriceItem.fromMap(Map.from(e as Map))];
+    }
+    if (price != null) return [PriceItem(qty: 1, unit: price)];
+    return [];
+  }
+
+  /// Kalemleri yazar ve toplamı [price]'a koyar.
+  set items(List<PriceItem> list) {
+    final kept = list.where((e) => !e.isEmpty).toList();
+    rec.data['items'] = [for (final e in kept) e.toMap()];
+    price = kept.every((e) => e.total == null)
+        ? null
+        : kept.fold<double>(0, (s, e) => s + (e.total ?? 0));
+  }
+
+  /// Kalemlerin toplam adedi (kalem yoksa null).
+  double? get totalQty {
+    final list = items;
+    if (list.isEmpty) return null;
+    return list.fold<double>(0, (s, e) => s + (e.qty ?? 1));
+  }
+
   String get assignee => rec.s('assignee');
   set assignee(String v) => rec.data['assignee'] = v;
 

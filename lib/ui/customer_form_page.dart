@@ -243,7 +243,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${fmtDate(j.receivedAt)} · ${fmtMoney(j.price)}',
+                        '${fmtDate(j.receivedAt)} · ${fmtMoney(j.price, j.currency)}',
                       ),
                       trailing: StatusChip(j.status),
                       onTap: () => Navigator.of(context).push(

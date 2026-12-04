@@ -40,11 +40,11 @@ class _JobFormPageState extends State<JobFormPage> {
   late final _customer = TextEditingController(text: _job.customerName);
   late final _phone = TextEditingController(text: _job.phone);
   late final _desc = TextEditingController(text: _job.description);
-  late final _price = TextEditingController(
-    text: _job.price == null
-        ? ''
-        : _job.price!.toStringAsFixed(2).replaceAll('.', ','),
-  );
+  late String _currency = _job.currency;
+  late final List<_ItemRow> _items = [
+    for (final it in _job.items) _ItemRow(it, _markChanged),
+    if (_job.items.isEmpty) _ItemRow(PriceItem(qty: 1), _markChanged),
+  ];
   late final _assignee = TextEditingController(text: _job.assignee);
 
   final _formKey = GlobalKey<FormState>();
@@ -76,13 +76,18 @@ class _JobFormPageState extends State<JobFormPage> {
               ..sort();
       });
     });
-    for (final c in [_customer, _phone, _desc, _price, _assignee]) {
+    for (final c in [_customer, _phone, _desc, _assignee]) {
       c.addListener(() => _changed = true);
     }
   }
 
+  void _markChanged() => setState(() => _changed = true);
+
   @override
   void dispose() {
+    for (final r in _items) {
+      r.dispose();
+    }
     services.db.removeListener(_loadExtras);
     _lookupTimer?.cancel();
     super.dispose();
@@ -168,7 +173,8 @@ class _JobFormPageState extends State<JobFormPage> {
       ..phone = _phone.text.trim()
       ..customerId = _linked?.id ?? ''
       ..description = _desc.text.trim()
-      ..price = parseMoney(_price.text)
+      ..currency = _currency
+      ..items = [for (final r in _items) r.value]
       ..assignee = _assignee.text.trim();
   }
 
@@ -464,6 +470,8 @@ class _JobFormPageState extends State<JobFormPage> {
             textCapitalization: TextCapitalization.sentences,
           ),
           gap,
+          _priceSection(),
+          gap,
           Row(
             children: [
               Expanded(
@@ -511,29 +519,6 @@ class _JobFormPageState extends State<JobFormPage> {
                   }),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _price,
-                  decoration: const InputDecoration(
-                    labelText: 'Ücret',
-                    suffixText: '₺',
-                    border: OutlineInputBorder(),
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  validator: (v) =>
-                      (v != null &&
-                          v.trim().isNotEmpty &&
-                          parseMoney(v) == null)
-                      ? 'Geçerli bir tutar yaz'
-                      : null,
-                ),
-              ),
             ],
           ),
           gap,
@@ -560,6 +545,169 @@ class _JobFormPageState extends State<JobFormPage> {
             ),
           ],
           const SizedBox(height: 40),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- Ücret kalemleri ----------------
+
+  Widget _priceSection() {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final sym = Currency.symbol(_currency);
+    double total = 0;
+    var any = false;
+    for (final r in _items) {
+      final t = r.value.total;
+      if (t != null) {
+        total += t;
+        any = true;
+      }
+    }
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Ücret',
+        border: OutlineInputBorder(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegmentedButton<String>(
+            segments: [
+              for (final c in Currency.all)
+                ButtonSegment(
+                  value: c,
+                  label: Text('${Currency.label(c)} ${Currency.symbol(c)}'),
+                ),
+            ],
+            selected: {_currency},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() {
+              _currency = v.first;
+              _changed = true;
+            }),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < _items.length; i++) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _items[i].name,
+                    decoration: InputDecoration(
+                      labelText: 'Kalem ${i + 1} (ör. Kalıp, İşçilik)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Kalemi sil',
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () => setState(() {
+                    _items.removeAt(i).dispose();
+                    _changed = true;
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                SizedBox(
+                  width: 80,
+                  child: TextField(
+                    controller: _items[i].qty,
+                    decoration: const InputDecoration(
+                      labelText: 'Adet',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('×'),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _items[i].unit,
+                    decoration: InputDecoration(
+                      labelText: 'Birim ücret',
+                      suffixText: sym,
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+
+                  child: Text(
+                    '= ${fmtMoney(_items[i].value.total, _currency)}',
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                _items.add(_ItemRow(PriceItem(qty: 1), _markChanged));
+                _changed = true;
+              }),
+              icon: const Icon(Icons.add),
+              label: const Text('Kalem ekle'),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  'TOPLAM',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  any ? fmtMoney(total, _currency) : '-',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -955,5 +1103,35 @@ Future<void> openAttachment(BuildContext context, Attachment f) async {
   final r = await OpenFilex.open(path);
   if (r.type != ResultType.done && context.mounted) {
     showSnack(context, 'Bu dosyayı açacak uygulama bulunamadı.');
+  }
+}
+
+/// Formdaki bir ücret kaleminin yazı kutuları.
+class _ItemRow {
+  _ItemRow(PriceItem it, VoidCallback onChange)
+    : name = TextEditingController(text: it.name),
+      qty = TextEditingController(text: fmtQty(it.qty)),
+      unit = TextEditingController(
+        text: it.unit == null
+            ? ''
+            : it.unit!.toStringAsFixed(2).replaceAll('.', ','),
+      ) {
+    for (final c in [name, qty, unit]) {
+      c.addListener(onChange);
+    }
+  }
+
+  final TextEditingController name, qty, unit;
+
+  PriceItem get value => PriceItem(
+    name: name.text.trim(),
+    qty: parseMoney(qty.text),
+    unit: parseMoney(unit.text),
+  );
+
+  void dispose() {
+    name.dispose();
+    qty.dispose();
+    unit.dispose();
   }
 }

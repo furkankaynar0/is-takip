@@ -94,9 +94,10 @@ class _JobsPageState extends State<JobsPage> {
         JobStatus.all
             .indexOf(a.status)
             .compareTo(JobStatus.all.indexOf(b.status)),
-      7 => (a.price ?? 0).compareTo(b.price ?? 0),
-      8 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
-      9 => a.revisionCount.compareTo(b.revisionCount),
+      7 => (a.totalQty ?? 0).compareTo(b.totalQty ?? 0),
+      8 => (a.price ?? 0).compareTo(b.price ?? 0),
+      9 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
+      10 => a.revisionCount.compareTo(b.revisionCount),
       _ => a.fileCount.compareTo(b.fileCount),
     };
     list.sort((a, b) => _sortAsc ? cmp(a, b) : cmp(b, a));
@@ -131,6 +132,9 @@ class _JobsPageState extends State<JobsPage> {
     final visible = _visible;
     return Scaffold(
       appBar: pageAppBar(context, 'İşler', onExport: _export),
+      bottomNavigationBar: !_loading && visible.any((j) => j.price != null)
+          ? _totalBar(visible)
+          : null,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'job',
         onPressed: () => _openJob(null),
@@ -229,6 +233,49 @@ class _JobsPageState extends State<JobsPage> {
 
   bool get _syncOn => services.sync.state != SyncState.off;
 
+  /// Altta, listedeki işlerin para birimine göre toplamı.
+  Widget _totalBar(List<Job> jobs) {
+    final totals = <String, double>{};
+    for (final j in jobs) {
+      if (j.price != null) {
+        totals[j.currency] = (totals[j.currency] ?? 0) + j.price!;
+      }
+    }
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.secondaryContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              Text(
+                'Toplam (${jobs.length} iş)',
+                style: TextStyle(color: cs.onSecondaryContainer),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  [
+                    for (final c in Currency.all)
+                      if (totals.containsKey(c)) fmtMoney(totals[c], c),
+                  ].join('   '),
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: cs.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _list(List<Job> jobs) {
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 88),
@@ -277,7 +324,14 @@ class _JobsPageState extends State<JobsPage> {
                           : null,
                     ),
                   if (j.assignee.isNotEmpty) Text('👤 ${j.assignee}'),
-                  if (j.price != null) Text(fmtMoney(j.price)),
+                  if (j.price != null)
+                    Text(
+                      [
+                        if (j.totalQty != null) '${fmtQty(j.totalQty)} adet',
+                        fmtMoney(j.price, j.currency),
+                      ].join(' · '),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   if (j.revisionCount > 0) Text('Rev. ${j.revisionCount}'),
                   if (j.fileCount > 0) Text('📎 ${j.fileCount}'),
                 ],
@@ -314,11 +368,12 @@ class _JobsPageState extends State<JobsPage> {
       if (changed != null) await services.db.save(changed.rec);
     }
 
-    DataCell cell(Job j, JobField? f, Widget child) =>
-        DataCell(child,
-            onTap: () => _openJob(j),
-            // Hızlı düzeltme: hücreye çift tıklayınca yalnız o bilgi değişir.
-            onDoubleTap: f == null ? null : () => edit(j, f));
+    DataCell cell(Job j, JobField? f, Widget child) => DataCell(
+      child,
+      onTap: () => _openJob(j),
+      // Hızlı düzeltme: hücreye çift tıklayınca yalnız o bilgi değişir.
+      onDoubleTap: f == null ? null : () => edit(j, f),
+    );
 
     final theme = Theme.of(context);
     return GridScroll(
@@ -334,6 +389,7 @@ class _JobsPageState extends State<JobsPage> {
           col('Geliş'),
           col('Teslim'),
           col('Durum'),
+          col('Adet', numeric: true),
           col('Ücret', numeric: true),
           col('Sorumlu'),
           col('Rev.', numeric: true),
@@ -371,7 +427,8 @@ class _JobsPageState extends State<JobsPage> {
                   ),
                 ),
                 cell(j, JobField.status, StatusChip(j.status)),
-                cell(j, JobField.price, Text(fmtMoney(j.price))),
+                cell(j, null, Text(fmtQty(j.totalQty))),
+                cell(j, null, Text(fmtMoney(j.price, j.currency))),
                 cell(j, JobField.assignee, Text(j.assignee)),
                 cell(
                   j,

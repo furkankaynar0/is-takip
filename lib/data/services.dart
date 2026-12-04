@@ -32,8 +32,12 @@ class Services extends ChangeNotifier {
     await Directory(fileDir).create(recursive: true);
     final db = await LocalDb.open(p.join(support.path, 'is_takip.db'));
     final settings = await AppSettings.load();
-    final s =
-        Services._(db, settings, SyncService(db, fileDir: fileDir), fileDir);
+    final s = Services._(
+      db,
+      settings,
+      SyncService(db, fileDir: fileDir),
+      fileDir,
+    );
     // Süresi dolan çöpler (bulut olmadan kullanılıyorsa burada temizlenir).
     try {
       await db.purgeExpired();
@@ -139,7 +143,8 @@ class Services extends ChangeNotifier {
       await _initSupabase(url, key);
       await Supabase.instance.client.from('records').select('id').limit(1);
     } on PostgrestException catch (e) {
-      if (e.code == '42P01' || e.code == 'PGRST205' ||
+      if (e.code == '42P01' ||
+          e.code == 'PGRST205' ||
           e.message.contains('does not exist') ||
           e.message.contains('Could not find')) {
         return 'Bağlantı kuruldu ama "records" tablosu yok. Rehberdeki SQL '

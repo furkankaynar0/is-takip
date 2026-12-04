@@ -339,4 +339,21 @@ void main() {
       expect(renderXlsx(r).length, greaterThan(1000));
     }
   });
+
+  test('ücret kalemleri toplanır, eski ücret tek kalem görünür', () {
+    final j = newJob('x')
+      ..currency = Currency.usd
+      ..items = [
+        PriceItem(name: 'Kalıp', qty: 3, unit: 1500),
+        PriceItem(name: 'İşçilik', unit: 250.5),
+        PriceItem(qty: 1),
+      ];
+    expect(j.price, 4750.5);
+    expect(j.items, hasLength(2));
+    expect(j.totalQty, 4);
+    expect(j.currency, 'USD');
+    final old = newJob('y')..price = 900;
+    expect(old.items.single.total, 900);
+    expect(old.currency, 'TRY');
+  });
 }

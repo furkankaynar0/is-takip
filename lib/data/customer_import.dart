@@ -15,7 +15,10 @@ class ImportResult {
 /// "Ad / Ünvan" (ya da "Ad", "Ünvan", "Müşteri") sütunları aranır. Aynı cari
 /// numarası varsa güncellenir, yoksa eklenir.
 Future<ImportResult> importCustomersXlsx(
-    LocalDb db, Repo repo, List<int> bytes) async {
+  LocalDb db,
+  Repo repo,
+  List<int> bytes,
+) async {
   final excel = xl.Excel.decodeBytes(bytes);
   if (excel.tables.isEmpty) throw const FormatException('Dosyada sayfa yok.');
   final sheet = excel.tables.values.first;
@@ -30,8 +33,7 @@ Future<ImportResult> importCustomersXlsx(
       xl.DoubleCellValue(:final value) =>
         value == value.roundToDouble() ? '${value.toInt()}' : '$value',
       _ => v.toString(),
-    }
-        .trim();
+    }.trim();
   }
 
   String norm(String s) => s
@@ -63,12 +65,11 @@ Future<ImportResult> importCustomersXlsx(
   final cNotes = col(['notlar', 'not', 'aciklama']);
   if (cName < 0) {
     throw const FormatException(
-        'İlk satırda "Ad / Ünvan" (ya da "Müşteri") başlığı bulunamadı.');
+      'İlk satırda "Ad / Ünvan" (ya da "Müşteri") başlığı bulunamadı.',
+    );
   }
 
-  final byNo = {
-    for (final c in await repo.customers()) normalizeNo(c.no): c,
-  };
+  final byNo = {for (final c in await repo.customers()) normalizeNo(c.no): c};
   var next = int.parse(await repo.nextCustomerNo());
   var added = 0, updated = 0, skipped = 0;
 
@@ -81,7 +82,8 @@ Future<ImportResult> importCustomersXlsx(
     }
     var no = at(cNo);
     final existing = no.isEmpty ? null : byNo[normalizeNo(no)];
-    final c = existing?.copy() ?? Customer.create(no.isEmpty ? '${next++}' : no);
+    final c =
+        existing?.copy() ?? Customer.create(no.isEmpty ? '${next++}' : no);
     c.name = name;
     if (at(cPhone).isNotEmpty) c.phone = at(cPhone);
     if (at(cEmail).isNotEmpty) c.email = at(cEmail);

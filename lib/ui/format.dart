@@ -8,7 +8,19 @@ final dateFmt = DateFormat('dd.MM.yyyy', 'tr_TR');
 final moneyFmt = NumberFormat.currency(locale: 'tr_TR', symbol: '₺');
 
 String fmtDate(DateTime? d) => d == null ? '' : dateFmt.format(d);
-String fmtMoney(double? v) => v == null ? '' : moneyFmt.format(v);
+String fmtMoney(double? v, [String currency = Currency.tl]) => v == null
+    ? ''
+    : NumberFormat.currency(
+        locale: 'tr_TR',
+        symbol: Currency.symbol(currency),
+      ).format(v);
+
+/// Adet gösterimi: 3 ya da 2,5.
+String fmtQty(double? v) => v == null
+    ? ''
+    : v == v.roundToDouble()
+    ? v.toInt().toString()
+    : v.toString().replaceAll('.', ',');
 
 /// "1.250,50" ya da "1250.5" gibi yazılan tutarı okur.
 double? parseMoney(String text) {

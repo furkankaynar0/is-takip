@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// kullanıcı ilk açılışta Ayarlar ekranından girer.
 class AppSettings {
   AppSettings(this._prefs)
-      : themeMode = ValueNotifier(_parseTheme(_prefs.getString('theme')));
+    : themeMode = ValueNotifier(_parseTheme(_prefs.getString('theme')));
 
   final SharedPreferences _prefs;
 
@@ -14,10 +14,10 @@ class AppSettings {
   final ValueNotifier<ThemeMode> themeMode;
 
   static ThemeMode _parseTheme(String? v) => switch (v) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
 
   Future<void> setThemeMode(ThemeMode mode) async {
     themeMode.value = mode;
@@ -29,7 +29,8 @@ class AppSettings {
 
   String get supabaseUrl => _prefs.getString('supabase_url') ?? '';
   String get supabaseKey => _prefs.getString('supabase_key') ?? '';
-  bool get isCloudConfigured => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
+  bool get isCloudConfigured =>
+      supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
 
   /// Bulut kurulmadan yalnız bu cihazda kullanmayı seçti mi?
   bool get localOnlyChosen => _prefs.getBool('local_only') ?? false;

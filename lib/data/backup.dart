@@ -12,8 +12,7 @@ import 'record.dart';
 Future<List<int>> buildBackup(LocalDb db) async {
   final archive = Archive();
   final records = [
-    for (final r in await db.everything())
-      {...r.toRemote(), 'data': r.data},
+    for (final r in await db.everything()) {...r.toRemote(), 'data': r.data},
   ];
   final files = <Map<String, Object?>>[];
   for (final f in await db.allFiles()) {
@@ -33,13 +32,15 @@ Future<List<int>> buildBackup(LocalDb db) async {
     }
     files.add(m);
   }
-  final meta = utf8.encode(jsonEncode({
-    'app': 'DMK Takip',
-    'version': 1,
-    'created': DateTime.now().toUtc().toIso8601String(),
-    'records': records,
-    'files': files,
-  }));
+  final meta = utf8.encode(
+    jsonEncode({
+      'app': 'DMK Takip',
+      'version': 1,
+      'created': DateTime.now().toUtc().toIso8601String(),
+      'records': records,
+      'files': files,
+    }),
+  );
   archive.addFile(ArchiveFile('yedek.json', meta.length, meta));
   return ZipEncoder().encode(archive)!;
 }
@@ -53,7 +54,10 @@ class RestoreResult {
 /// Yedeği geri yükler. Yedekteki her kayıt "şimdi değiştirildi" olarak
 /// yazılır; böylece buluta ve diğer cihazlara da geri yüklenmiş hali gider.
 Future<RestoreResult> restoreBackup(
-    LocalDb db, List<int> zipBytes, String fileDir) async {
+  LocalDb db,
+  List<int> zipBytes,
+  String fileDir,
+) async {
   final archive = ZipDecoder().decodeBytes(zipBytes);
   final metaFile = archive.findFile('yedek.json');
   if (metaFile == null) {
@@ -68,8 +72,7 @@ Future<RestoreResult> restoreBackup(
     final id = f['id'] as String;
     final entry = f['entry'] as String?;
     String? localPath = existingFiles[id]?.localPath;
-    if (entry != null &&
-        (localPath == null || !File(localPath).existsSync())) {
+    if (entry != null && (localPath == null || !File(localPath).existsSync())) {
       final af = archive.findFile(entry);
       if (af != null) {
         final dest = p.join(fileDir, id, safeFileName(f['name'] as String));
@@ -78,16 +81,19 @@ Future<RestoreResult> restoreBackup(
         localPath = dest;
       }
     }
-    await db.addFile(Attachment(
-      id: id,
-      ownerId: f['owner_id'] as String,
-      name: f['name'] as String,
-      localPath: localPath,
-      remotePath: existingFiles[id]?.remotePath ?? f['remote_path'] as String?,
-      deletedAt: f['deleted_at'] == null
-          ? null
-          : DateTime.parse(f['deleted_at'] as String).toLocal(),
-    ));
+    await db.addFile(
+      Attachment(
+        id: id,
+        ownerId: f['owner_id'] as String,
+        name: f['name'] as String,
+        localPath: localPath,
+        remotePath:
+            existingFiles[id]?.remotePath ?? f['remote_path'] as String?,
+        deletedAt: f['deleted_at'] == null
+            ? null
+            : DateTime.parse(f['deleted_at'] as String).toLocal(),
+      ),
+    );
     nFile++;
   }
 

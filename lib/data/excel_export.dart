@@ -30,8 +30,9 @@ List<int> buildXlsx(List<SheetSpec> sheets) {
     if (si == 0) excel.rename(defaultName, spec.name);
     final sheet = excel[spec.name];
     for (var c = 0; c < spec.headers.length; c++) {
-      final cell = sheet
-          .cell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 0));
+      final cell = sheet.cell(
+        xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 0),
+      );
       cell.value = xl.TextCellValue(spec.headers[c]);
       cell.cellStyle = headerStyle;
     }
@@ -41,16 +42,25 @@ List<int> buildXlsx(List<SheetSpec> sheets) {
         final v = row[c];
         final xl.CellValue? cv = switch (v) {
           null => null,
-          final DateTime d =>
-            xl.DateCellValue(year: d.year, month: d.month, day: d.day),
+          final DateTime d => xl.DateCellValue(
+            year: d.year,
+            month: d.month,
+            day: d.day,
+          ),
           final int n => xl.IntCellValue(n),
           final num n => xl.DoubleCellValue(n.toDouble()),
           _ => xl.TextCellValue('$v'),
         };
         if (cv == null) continue;
         sheet
-            .cell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r + 1))
-            .value = cv;
+                .cell(
+                  xl.CellIndex.indexByColumnRow(
+                    columnIndex: c,
+                    rowIndex: r + 1,
+                  ),
+                )
+                .value =
+            cv;
       }
     }
     final widths = spec.widths;
@@ -66,58 +76,106 @@ List<int> buildXlsx(List<SheetSpec> sheets) {
 final _stamp = DateFormat('dd.MM.yyyy HH:mm');
 
 SheetSpec jobsSheet(List<Job> jobs) => SheetSpec(
-      'İşler',
-      const [
-        'Cari No', 'Müşteri', 'Telefon', 'İş tanımı', 'Geliş tarihi',
-        'Teslim tarihi', 'Durum', 'Ücret (₺)', 'Sorumlu', 'Revizyon',
-        'Dosya', 'Son değişiklik',
-      ],
+  'İşler',
+  const [
+    'Cari No',
+    'Müşteri',
+    'Telefon',
+    'İş tanımı',
+    'Geliş tarihi',
+    'Teslim tarihi',
+    'Durum',
+    'Ücret',
+    'Para birimi',
+    'Sorumlu',
+    'Revizyon',
+    'Dosya',
+    'Son değişiklik',
+  ],
+  [
+    for (final j in jobs)
       [
-        for (final j in jobs)
-          [
-            j.customerNo, j.customerName, j.phone, j.description, j.receivedAt,
-            j.dueAt, j.status, j.price, j.assignee, j.revisionCount,
-            j.fileCount, _stamp.format(j.updatedAt),
-          ],
+        j.customerNo,
+        j.customerName,
+        j.phone,
+        j.description,
+        j.receivedAt,
+        j.dueAt,
+        j.status,
+        j.price,
+        Currency.label(j.currency),
+        j.assignee,
+        j.revisionCount,
+        j.fileCount,
+        _stamp.format(j.updatedAt),
       ],
-      widths: const [10, 24, 16, 40, 14, 14, 14, 12, 16, 10, 8, 18],
-    );
+  ],
+  widths: const [10, 24, 16, 40, 14, 14, 14, 12, 10, 16, 10, 8, 18],
+);
 
 SheetSpec customersSheet(List<Customer> list) => SheetSpec(
-      'Cariler',
-      const ['Cari No', 'Ad / Ünvan', 'Telefon', 'E-posta', 'Adres',
-        'Vergi No', 'Notlar'],
-      [
-        for (final c in list)
-          [c.no, c.name, c.phone, c.email, c.address, c.taxNo, c.notes],
-      ],
-      widths: const [10, 30, 16, 24, 40, 14, 30],
-    );
+  'Cariler',
+  const [
+    'Cari No',
+    'Ad / Ünvan',
+    'Telefon',
+    'E-posta',
+    'Adres',
+    'Vergi No',
+    'Notlar',
+  ],
+  [
+    for (final c in list)
+      [c.no, c.name, c.phone, c.email, c.address, c.taxNo, c.notes],
+  ],
+  widths: const [10, 30, 16, 24, 40, 14, 30],
+);
 
 SheetSpec stockSheet(List<StockItem> list) => SheetSpec(
-      'Malzemeler',
-      const ['Kod', 'Malzeme', 'Birim', 'Stok', 'Asgari stok',
-        'Birim fiyat (₺)', 'Notlar'],
-      [
-        for (final m in list)
-          [m.code, m.name, m.unit, m.stock, m.minStock, m.price, m.notes],
-      ],
-      widths: const [12, 30, 10, 10, 12, 14, 30],
-    );
+  'Malzemeler',
+  const [
+    'Kod',
+    'Malzeme',
+    'Birim',
+    'Stok',
+    'Asgari stok',
+    'Birim fiyat (₺)',
+    'Notlar',
+  ],
+  [
+    for (final m in list)
+      [m.code, m.name, m.unit, m.stock, m.minStock, m.price, m.notes],
+  ],
+  widths: const [12, 30, 10, 10, 12, 14, 30],
+);
 
 SheetSpec movesSheet(List<(MaterialMove, StockItem?)> list) => SheetSpec(
-      'Stok hareketleri',
-      const ['Tarih', 'Kod', 'Malzeme', 'Giriş', 'Çıkış', 'İş', 'Açıklama',
-        'Kaydeden'],
+  'Stok hareketleri',
+  const [
+    'Tarih',
+    'Kod',
+    'Malzeme',
+    'Giriş',
+    'Çıkış',
+    'İş',
+    'Açıklama',
+    'Kaydeden',
+  ],
+  [
+    for (final (m, s) in list)
       [
-        for (final (m, s) in list)
-          [
-            m.date, s?.code ?? '', s?.name ?? '', m.qty > 0 ? m.qty : null,
-            m.qty < 0 ? -m.qty : null, m.jobLabel, m.note, m.author,
-          ],
+        m.date,
+        s?.code ?? '',
+        s?.name ?? '',
+        m.qty > 0 ? m.qty : null,
+        m.qty < 0 ? -m.qty : null,
+        m.jobLabel,
+        m.note,
+        m.author,
       ],
-      widths: const [14, 12, 30, 10, 10, 24, 30, 14],
-    );
+  ],
+  widths: const [14, 12, 30, 10, 10, 24, 30, 14],
+);
 
 /// Dosyayı kaydeder. Windows'ta "Farklı kaydet" penceresi açılır, Android'de
 /// paylaşma menüsü (Drive, WhatsApp, e-posta...) açılır.
@@ -141,10 +199,9 @@ Future<String?> saveBytes(String baseName, String ext, List<int> bytes) async {
     final dir = await getTemporaryDirectory();
     final file = File(p.join(dir.path, name));
     await file.writeAsBytes(bytes);
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(file.path)],
-      subject: name,
-    ));
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], subject: name),
+    );
     return file.path;
   }
 

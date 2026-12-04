@@ -122,6 +122,7 @@ class _JobViewPageState extends State<JobViewPage> {
                         style: theme.textTheme.bodyLarge,
                       ),
                     ),
+                    if (job.items.isNotEmpty) _priceBox(job),
                     Row(
                       children: [
                         Expanded(
@@ -219,6 +220,53 @@ class _JobViewPageState extends State<JobViewPage> {
       child: child,
     ),
   );
+
+  Widget _priceBox(Job job) {
+    final cs = Theme.of(context).colorScheme;
+    final cur = job.currency;
+    return _field(
+      'Ücret (${Currency.label(cur)})',
+      Column(
+        children: [
+          for (final it in job.items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(child: Text(it.name.isEmpty ? '-' : it.name)),
+                  Text('${fmtQty(it.qty ?? 1)} × ${fmtMoney(it.unit, cur)}'),
+                  SizedBox(
+                    width: 110,
+                    child: Text(
+                      fmtMoney(it.total, cur),
+                      textAlign: TextAlign.right,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Divider(height: 12),
+          Row(
+            children: [
+              const Text(
+                'TOPLAM',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              Text(
+                fmtMoney(job.price, cur),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: cs.primary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _header(String title, int n) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),

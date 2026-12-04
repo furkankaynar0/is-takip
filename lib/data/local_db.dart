@@ -55,7 +55,8 @@ class LocalDb extends ChangeNotifier {
       )''');
     await db.execute('CREATE INDEX files_owner ON files (owner_id)');
     await db.execute(
-        'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
+      'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)',
+    );
   }
 
   /// Silinen dosyalar çöp kutusunda bekler.
@@ -115,26 +116,29 @@ class LocalDb extends ChangeNotifier {
   // ---------------- Kayıtlar ----------------
 
   static Rec _fromRow(Map<String, Object?> r) => Rec(
-        table: r['tbl'] as String,
-        id: r['id'] as String,
-        data: Map<String, dynamic>.from(jsonDecode(r['data'] as String) as Map),
-        updatedAt: DateTime.parse(r['updated_at'] as String).toLocal(),
-        deleted: (r['deleted'] as int) == 1,
-        dirty: (r['dirty'] as int) == 1,
-      );
+    table: r['tbl'] as String,
+    id: r['id'] as String,
+    data: Map<String, dynamic>.from(jsonDecode(r['data'] as String) as Map),
+    updatedAt: DateTime.parse(r['updated_at'] as String).toLocal(),
+    deleted: (r['deleted'] as int) == 1,
+    dirty: (r['dirty'] as int) == 1,
+  );
 
   static Map<String, Object?> _toRow(Rec r) => {
-        'tbl': r.table,
-        'id': r.id,
-        'data': jsonEncode(r.data),
-        'updated_at': r.updatedAt.toUtc().toIso8601String(),
-        'deleted': r.deleted ? 1 : 0,
-        'dirty': r.dirty ? 1 : 0,
-      };
+    'tbl': r.table,
+    'id': r.id,
+    'data': jsonEncode(r.data),
+    'updated_at': r.updatedAt.toUtc().toIso8601String(),
+    'deleted': r.deleted ? 1 : 0,
+    'dirty': r.dirty ? 1 : 0,
+  };
 
   Future<List<Rec>> all(String table) async {
-    final rows = await _db
-        .query('records', where: 'tbl = ? AND deleted = 0', whereArgs: [table]);
+    final rows = await _db.query(
+      'records',
+      where: 'tbl = ? AND deleted = 0',
+      whereArgs: [table],
+    );
     return rows.map(_fromRow).toList();
   }
 
@@ -149,8 +153,11 @@ class LocalDb extends ChangeNotifier {
     rec.updatedAt = DateTime.now();
     rec.dirty = true;
     await _applyFileLists(rec);
-    await _db.insert('records', _toRow(rec),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db.insert(
+      'records',
+      _toRow(rec),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     notifyListeners();
   }
 
@@ -167,9 +174,12 @@ class LocalDb extends ChangeNotifier {
   /// Gönderim başarılı olduktan sonra çağrılır. Gönderim sırasında kayıt
   /// yeniden düzenlendiyse (updated_at değiştiyse) işaret kalır.
   Future<void> markClean(Rec sent) async {
-    await _db.update('records', {'dirty': 0},
-        where: 'id = ? AND updated_at = ?',
-        whereArgs: [sent.id, sent.updatedAt.toUtc().toIso8601String()]);
+    await _db.update(
+      'records',
+      {'dirty': 0},
+      where: 'id = ? AND updated_at = ?',
+      whereArgs: [sent.id, sent.updatedAt.toUtc().toIso8601String()],
+    );
   }
 
   /// Buluttan gelen bir kaydı yerelle birleştirir: son değiştirilen kazanır.
@@ -184,13 +194,17 @@ class LocalDb extends ChangeNotifier {
     }
 
     await _db.transaction((txn) async {
-      final rows = await txn
-          .query('files', where: 'owner_id = ?', whereArgs: [remote.id]);
+      final rows = await txn.query(
+        'files',
+        where: 'owner_id = ?',
+        whereArgs: [remote.id],
+      );
       final localFiles = rows.map(Attachment.fromMap).toList();
       final remoteFiles = remote.files;
       final remoteTrash = {
         for (final t in ((remote.data['trash'] as List?) ?? const []))
-          (t as Map)['p'] as String: DateTime.parse(t['at'] as String).toLocal(),
+          (t as Map)['p'] as String: DateTime.parse(t['at'] as String)
+              .toLocal(),
       };
       var hasPending = false;
       for (final f in localFiles) {
@@ -198,19 +212,25 @@ class LocalDb extends ChangeNotifier {
           if (f.deletedAt == null) hasPending = true; // henüz yüklenmemiş
         } else if (remoteFiles.contains(f.remotePath)) {
           if (f.deletedAt != null) {
-            await txn.update('files', {'deleted_at': null},
-                where: 'id = ?', whereArgs: [f.id]);
+            await txn.update(
+              'files',
+              {'deleted_at': null},
+              where: 'id = ?',
+              whereArgs: [f.id],
+            );
           }
         } else if (remoteTrash.containsKey(f.remotePath)) {
           if (f.deletedAt == null) {
             await txn.update(
-                'files',
-                {
-                  'deleted_at':
-                      remoteTrash[f.remotePath]!.toUtc().toIso8601String()
-                },
-                where: 'id = ?',
-                whereArgs: [f.id]);
+              'files',
+              {
+                'deleted_at': remoteTrash[f.remotePath]!
+                    .toUtc()
+                    .toIso8601String(),
+              },
+              where: 'id = ?',
+              whereArgs: [f.id],
+            );
           }
         } else {
           await txn.delete('files', where: 'id = ?', whereArgs: [f.id]);
@@ -222,15 +242,16 @@ class LocalDb extends ChangeNotifier {
         if (known.contains(path)) return;
         final (id, name) = Attachment.parseRemote(path);
         await txn.insert(
-            'files',
-            Attachment(
-                    id: id,
-                    ownerId: remote.id,
-                    name: name,
-                    remotePath: path,
-                    deletedAt: deletedAt)
-                .toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+          'files',
+          Attachment(
+            id: id,
+            ownerId: remote.id,
+            name: name,
+            remotePath: path,
+            deletedAt: deletedAt,
+          ).toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
 
       for (final path in remoteFiles) {
@@ -240,16 +261,22 @@ class LocalDb extends ChangeNotifier {
         await addKnown(e.key, e.value);
       }
       remote.dirty = hasPending;
-      await txn.insert('records', _toRow(remote),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert(
+        'records',
+        _toRow(remote),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
     });
     notifyListeners();
   }
 
   /// Çöp kutusundaki kayıtlar (en yeni silinen önce).
   Future<List<Rec>> trashed() async {
-    final rows = await _db.query('records',
-        where: 'deleted = 1', orderBy: 'updated_at DESC');
+    final rows = await _db.query(
+      'records',
+      where: 'deleted = 1',
+      orderBy: 'updated_at DESC',
+    );
     return rows.map(_fromRow).toList();
   }
 
@@ -262,8 +289,11 @@ class LocalDb extends ChangeNotifier {
   /// sonraki eşitlemede silinir. Buluttaki kayıt [SyncService] tarafından
   /// silinir.
   Future<void> purge(Rec rec) async {
-    final rows =
-        await _db.query('files', where: 'owner_id = ?', whereArgs: [rec.id]);
+    final rows = await _db.query(
+      'files',
+      where: 'owner_id = ?',
+      whereArgs: [rec.id],
+    );
     final remote = <String>[];
     for (final f in rows.map(Attachment.fromMap)) {
       _deleteFile(f.localPath);
@@ -331,36 +361,49 @@ class LocalDb extends ChangeNotifier {
 
   /// Yedekten gelen kaydı yazar (son değişiklik olarak işaretlenir).
   Future<void> putRestored(Rec rec) async {
-    await _db.insert('records', _toRow(rec),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db.insert(
+      'records',
+      _toRow(rec),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   // ---------------- Dosyalar ----------------
 
   Future<List<Attachment>> filesOf(String ownerId) async {
-    final rows = await _db.query('files',
-        where: 'owner_id = ? AND deleted_at IS NULL',
-        whereArgs: [ownerId],
-        orderBy: 'rowid');
+    final rows = await _db.query(
+      'files',
+      where: 'owner_id = ? AND deleted_at IS NULL',
+      whereArgs: [ownerId],
+      orderBy: 'rowid',
+    );
     return rows.map(Attachment.fromMap).toList();
   }
 
   /// Çöp kutusundaki dosyalar.
   Future<List<Attachment>> trashedFiles() async {
-    final rows = await _db.query('files',
-        where: 'deleted_at IS NOT NULL', orderBy: 'deleted_at DESC');
+    final rows = await _db.query(
+      'files',
+      where: 'deleted_at IS NOT NULL',
+      orderBy: 'deleted_at DESC',
+    );
     return rows.map(Attachment.fromMap).toList();
   }
 
   Future<Map<String, int>> fileCounts() async => {
-        for (final r in await _db.rawQuery('SELECT owner_id, COUNT(*) AS n '
-            'FROM files WHERE deleted_at IS NULL GROUP BY owner_id'))
-          r['owner_id'] as String: r['n'] as int,
-      };
+    for (final r in await _db.rawQuery(
+      'SELECT owner_id, COUNT(*) AS n '
+      'FROM files WHERE deleted_at IS NULL GROUP BY owner_id',
+    ))
+      r['owner_id'] as String: r['n'] as int,
+  };
 
   Future<void> addFile(Attachment f) async {
-    await _db.insert('files', f.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db.insert(
+      'files',
+      f.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     notifyListeners();
   }
 
@@ -411,33 +454,45 @@ class LocalDb extends ChangeNotifier {
   }
 
   Future<List<Attachment>> filesToUpload(String ownerId) async {
-    final rows = await _db.query('files',
-        where: 'owner_id = ? AND remote_path IS NULL '
-            'AND local_path IS NOT NULL AND deleted_at IS NULL',
-        whereArgs: [ownerId]);
+    final rows = await _db.query(
+      'files',
+      where:
+          'owner_id = ? AND remote_path IS NULL '
+          'AND local_path IS NOT NULL AND deleted_at IS NULL',
+      whereArgs: [ownerId],
+    );
     return rows.map(Attachment.fromMap).toList();
   }
 
   Future<List<Attachment>> filesToDownload() async {
-    final rows = await _db.query('files',
-        where: 'local_path IS NULL AND remote_path IS NOT NULL '
-            'AND deleted_at IS NULL');
+    final rows = await _db.query(
+      'files',
+      where:
+          'local_path IS NULL AND remote_path IS NOT NULL '
+          'AND deleted_at IS NULL',
+    );
     return rows.map(Attachment.fromMap).toList();
   }
 
   /// Dosyalar yüklendikten sonra kaydın bulut dosya listesini günceller.
   Future<void> refreshFileList(Rec rec) async {
     if (!await _applyFileLists(rec)) return;
-    await _db.update('records', {'data': jsonEncode(rec.data)},
-        where: 'id = ?', whereArgs: [rec.id]);
+    await _db.update(
+      'records',
+      {'data': jsonEncode(rec.data)},
+      where: 'id = ?',
+      whereArgs: [rec.id],
+    );
   }
 
   /// Kayda bulut dosya listesini (files) ve çöpteki dosyaları (trash) yazar.
   Future<bool> _applyFileLists(Rec rec) async {
-    final rows = await _db.query('files',
-        where: 'owner_id = ? AND remote_path IS NOT NULL',
-        whereArgs: [rec.id],
-        orderBy: 'rowid');
+    final rows = await _db.query(
+      'files',
+      where: 'owner_id = ? AND remote_path IS NOT NULL',
+      whereArgs: [rec.id],
+      orderBy: 'rowid',
+    );
     if (rows.isEmpty &&
         !rec.data.containsKey('files') &&
         !rec.data.containsKey('trash')) {
@@ -449,8 +504,10 @@ class LocalDb extends ChangeNotifier {
       if (r.deletedAt == null) {
         files.add(r.remotePath!);
       } else {
-        trash.add(
-            {'p': r.remotePath!, 'at': r.deletedAt!.toUtc().toIso8601String()});
+        trash.add({
+          'p': r.remotePath!,
+          'at': r.deletedAt!.toUtc().toIso8601String(),
+        });
       }
     }
     rec.files = files;
@@ -474,16 +531,19 @@ class LocalDb extends ChangeNotifier {
   }
 
   Future<void> setMeta(String key, String? value) async {
-    await _db.insert('meta', {'key': key, 'value': value},
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db.insert('meta', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Başka bir buluta bağlanınca eşitleme baştan yapılsın.
   Future<void> resetSyncState() async {
     await _db.delete('meta', where: "key = 'last_pull'");
     await _db.update('records', {'dirty': 1});
-    await _db.update('files', {'remote_path': null},
-        where: 'local_path IS NOT NULL');
+    await _db.update('files', {
+      'remote_path': null,
+    }, where: 'local_path IS NOT NULL');
     notifyListeners();
   }
 }

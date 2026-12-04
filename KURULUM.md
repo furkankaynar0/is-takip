@@ -77,7 +77,9 @@ Uygulamada dört sayfa var: **İşler**, **Cariler**, **Mesajlar** ve **Üyeler*
 ### İşler
 - **+ Yeni iş** → **Cari No** kutusuna numarayı yaz: müşteri adı ve telefonu kendiliğinden gelir. Numarayı bilmiyorsan **Cari seç**, cari yoksa **Yeni cari**.
 - Her işin üç sekmesi var:
-  - **Bilgiler:** iş tanımı, tarihler, durum, ücret, sorumlu.
+  - **Bilgiler:** iş tanımı, ücret kalemleri, tarihler, durum, sorumlu.
+    - **Ücret** kutusunda önce para birimini seç (**TL**, **Dolar**, **Euro**). Her kalem için ad, **adet** ve **birim ücret** yaz; satır tutarı ve en alttaki **TOPLAM** kendiliğinden hesaplanır. **Kalem ekle** ile yeni satır açılır.
+    - İşler listesinde her işin adedi ve toplamı, en altta da listedeki işlerin para birimine göre toplamı görünür.
   - **Revizyonlar:** müşterinin istediği her değişiklik ayrı kayıt olarak (R1, R2...) tarih ve kaydeden kişiyle saklanır.
   - **Dosyalar:** fotoğraf, PDF, çizim (DWG/STEP), Excel... her türlü dosya. Eklenen dosyalar buluta **yedeklenir** ve diğer cihazlara iner. Dosyaya dokununca açılır.
 - Bir işe dokununca önce **sade görünüm** açılır: cari no, iş tanımı, tarihler, en altta revizyonlar ve dosyalar. Değiştirmek için sağ üstteki **Düzenle**'ye bas.

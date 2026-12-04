@@ -1,0 +1,99 @@
+# Android (.apk) ve Windows (kurulum .exe) dosyalarını derler ve
+# GitHub'daki "Releases" sayfasına koyar.
+name: Uygulamaları derle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/imza.jks
+          cat > android/key.properties <<PROPS
+          storeFile=imza.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=istakip
+          keyPassword=$KEYSTORE_PASSWORD
+          PROPS
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+      - run: mv build/app/outputs/flutter-apk/app-release.apk IsTakip-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: IsTakip-Android.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+      - name: Visual C++ dosyalarını ekle
+        shell: pwsh
+        run: |
+          foreach ($f in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "C:\Windows\System32\$f" build\windows\x64\runner\Release\
+          }
+      - name: Kurulum dosyasını oluştur
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=1.0.${{ github.run_number }}" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/installer/IsTakip-Kurulum.exe
+
+  yayinla:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: İş Takip 1.0.${{ github.run_number }}
+          body: |
+            **Android:** IsTakip-Android.apk dosyasını telefona indirip aç.
+            **Windows:** IsTakip-Kurulum.exe dosyasını indirip çalıştır.
+          files: |
+            IsTakip-Android.apk
+            IsTakip-Kurulum.exe

@@ -6,7 +6,7 @@ Bu rehber, uygulamayı hiç bilgisayar bilgisi gerektirmeden kurman için adım 
 
 **Ne kuracağız?**
 1. **Supabase**: işlerin internette saklandığı ücretsiz veritabanı. Telefon ve bilgisayar bilgileri buradan paylaşır. (Bir kez, yalnızca sen yaparsın.)
-2. **Kullanıcı hesapları**: uygulamayı kullanacak en fazla 5 kişi.
+2. **Kullanıcı hesapları**: uygulamayı kullanacak en fazla 20 kişi.
 3. **Android uygulaması** (telefonlara).
 4. **Windows uygulaması** (bilgisayara).
 
@@ -32,7 +32,7 @@ Bu rehber, uygulamayı hiç bilgisayar bilgisi gerektirmeden kurman için adım 
 1. Sol menüden **Authentication → Users**'a git.
 2. **Add user → Create new user** de.
 3. Kişinin e-postasını ve bir şifre yaz, **Auto Confirm User** kutusunu işaretli bırak, **Create user** de.
-4. Her çalışan için tekrarla (sen dahil en fazla 5 kişi).
+4. Her çalışan için tekrarla (sen dahil en fazla 20 kişi).
 5. Başkalarının kendi kendine hesap açamaması için: **Authentication → Sign In / Providers** sayfasında **Allow new users to sign up** seçeneğini kapat ve kaydet.
 
 Her çalışana kendi e-posta ve şifresini ilet.

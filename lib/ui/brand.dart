@@ -24,8 +24,11 @@ class BrandMark extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => Image.asset('assets/logo/mark.png',
-      height: height, filterQuality: FilterQuality.medium);
+  Widget build(BuildContext context) => Image.asset(
+    'assets/logo/mark.png',
+    height: height,
+    filterQuality: FilterQuality.medium,
+  );
 }
 
 /// Tema seçimi penceresi.
@@ -43,12 +46,14 @@ Future<ThemeMode?> pickThemeMode(BuildContext context, ThemeMode current) {
         for (final (mode, label, icon) in options)
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, mode),
-            child: Row(children: [
-              Icon(icon),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label)),
-              if (mode == current) const Icon(Icons.check),
-            ]),
+            child: Row(
+              children: [
+                Icon(icon),
+                const SizedBox(width: 12),
+                Expanded(child: Text(label)),
+                if (mode == current) const Icon(Icons.check),
+              ],
+            ),
           ),
       ],
     ),

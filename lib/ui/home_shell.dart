@@ -24,7 +24,7 @@ class _HomeShellState extends State<HomeShell> {
     JobsPage(),
     CustomersPage(),
     MessagesPage(),
-    MembersPage()
+    MembersPage(),
   ];
   static const _items = [
     (Icons.assignment_outlined, Icons.assignment, 'İşler'),
@@ -77,22 +77,25 @@ class _HomeShellState extends State<HomeShell> {
     final body = IndexedStack(index: _index, children: _pages);
     if (wide) {
       return Scaffold(
-        body: Row(children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: _select,
-            labelType: NavigationRailLabelType.all,
-            destinations: [
-              for (var i = 0; i < _items.length; i++)
-                NavigationRailDestination(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (var i = 0; i < _items.length; i++)
+                  NavigationRailDestination(
                     icon: _icon(i, _items[i].$1),
                     selectedIcon: Icon(_items[i].$2),
-                    label: Text(_items[i].$3)),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: body),
-        ]),
+                    label: Text(_items[i].$3),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: body),
+          ],
+        ),
       );
     }
     return Scaffold(
@@ -103,9 +106,10 @@ class _HomeShellState extends State<HomeShell> {
         destinations: [
           for (var i = 0; i < _items.length; i++)
             NavigationDestination(
-                icon: _icon(i, _items[i].$1),
-                selectedIcon: Icon(_items[i].$2),
-                label: _items[i].$3),
+              icon: _icon(i, _items[i].$1),
+              selectedIcon: Icon(_items[i].$2),
+              label: _items[i].$3,
+            ),
         ],
       ),
     );

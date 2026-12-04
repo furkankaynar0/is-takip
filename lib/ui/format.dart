@@ -21,13 +21,13 @@ double? parseMoney(String text) {
 }
 
 Color statusColor(String status) => switch (status) {
-      JobStatus.waiting => const Color(0xFFE6A100),
-      JobStatus.inProgress => const Color(0xFF1F6FB2),
-      JobStatus.done => const Color(0xFF2E9D52),
-      JobStatus.delivered => const Color(0xFF6B7785),
-      JobStatus.cancelled => const Color(0xFFC0392B),
-      _ => Colors.grey,
-    };
+  JobStatus.waiting => const Color(0xFFE6A100),
+  JobStatus.inProgress => const Color(0xFF1F6FB2),
+  JobStatus.done => const Color(0xFF2E9D52),
+  JobStatus.delivered => const Color(0xFF6B7785),
+  JobStatus.cancelled => const Color(0xFFC0392B),
+  _ => Colors.grey,
+};
 
 class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
@@ -47,8 +47,10 @@ class StatusChip extends StatelessWidget {
         border: Border.all(color: c.withValues(alpha: 0.6)),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(status,
-          style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
+      child: Text(
+        status,
+        style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12),
+      ),
     );
   }
 }
@@ -70,11 +72,14 @@ class NoBadge extends StatelessWidget {
         color: cs.secondaryContainer,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(no,
-          style: TextStyle(
-              color: cs.onSecondaryContainer,
-              fontWeight: FontWeight.w700,
-              fontSize: 12)),
+      child: Text(
+        no,
+        style: TextStyle(
+          color: cs.onSecondaryContainer,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }

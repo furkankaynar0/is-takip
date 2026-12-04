@@ -80,8 +80,10 @@ class _SetupPageState extends State<SetupPage> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!,
-                      style: TextStyle(color: theme.colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                 ],
                 const SizedBox(height: 20),
                 FilledButton.icon(
@@ -90,7 +92,8 @@ class _SetupPageState extends State<SetupPage> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.link),
                   label: const Text('Bağlan'),
                 ),
@@ -99,7 +102,8 @@ class _SetupPageState extends State<SetupPage> {
                   TextButton(
                     onPressed: _busy ? null : services.chooseLocalOnly,
                     child: const Text(
-                        'Şimdilik bulut olmadan, yalnız bu cihazda kullan'),
+                      'Şimdilik bulut olmadan, yalnız bu cihazda kullan',
+                    ),
                   ),
                 ],
               ],

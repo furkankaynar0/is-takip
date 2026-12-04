@@ -18,8 +18,12 @@ enum JobField {
 
 /// Tablodaki bir hücreye tıklanınca o alanı düzenler. Değiştiyse işi,
 /// vazgeçildiyse null döndürür.
-Future<Job?> editJobField(BuildContext context, Job job, JobField field,
-    {List<String> assignees = const []}) async {
+Future<Job?> editJobField(
+  BuildContext context,
+  Job job,
+  JobField field, {
+  List<String> assignees = const [],
+}) async {
   switch (field) {
     case JobField.receivedAt:
     case JobField.dueAt:
@@ -48,13 +52,15 @@ Future<Job?> editJobField(BuildContext context, Job job, JobField field,
             for (final st in JobStatus.all)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(ctx, st),
-                child: Row(children: [
-                  StatusChip(st),
-                  if (st == job.status) ...[
-                    const SizedBox(width: 8),
-                    const Icon(Icons.check, size: 18),
+                child: Row(
+                  children: [
+                    StatusChip(st),
+                    if (st == job.status) ...[
+                      const SizedBox(width: 8),
+                      const Icon(Icons.check, size: 18),
+                    ],
                   ],
-                ]),
+                ),
               ),
           ],
         ),
@@ -67,9 +73,10 @@ Future<Job?> editJobField(BuildContext context, Job job, JobField field,
     case JobField.assignee:
       final initial = switch (field) {
         JobField.description => job.description,
-        JobField.price => job.price == null
-            ? ''
-            : job.price!.toStringAsFixed(2).replaceAll('.', ','),
+        JobField.price =>
+          job.price == null
+              ? ''
+              : job.price!.toStringAsFixed(2).replaceAll('.', ','),
         _ => job.assignee,
       };
       final text = await showDialog<String>(
@@ -94,8 +101,11 @@ Future<Job?> editJobField(BuildContext context, Job job, JobField field,
 }
 
 class _TextEditDialog extends StatefulWidget {
-  const _TextEditDialog(
-      {required this.field, required this.initial, required this.suggestions});
+  const _TextEditDialog({
+    required this.field,
+    required this.initial,
+    required this.suggestions,
+  });
 
   final JobField field;
   final String initial;
@@ -107,8 +117,10 @@ class _TextEditDialog extends StatefulWidget {
 
 class _TextEditDialogState extends State<_TextEditDialog> {
   late final _c = TextEditingController(text: widget.initial)
-    ..selection =
-        TextSelection(baseOffset: 0, extentOffset: widget.initial.length);
+    ..selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: widget.initial.length,
+    );
   String? _error;
 
   void _save() {
@@ -128,45 +140,51 @@ class _TextEditDialogState extends State<_TextEditDialog> {
       title: Text(widget.field.label),
       content: SizedBox(
         width: 420,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: _c,
-            autofocus: true,
-            maxLines: multiline ? 5 : 1,
-            keyboardType: switch (widget.field) {
-              JobField.price =>
-                const TextInputType.numberWithOptions(decimal: true),
-              _ => multiline ? TextInputType.multiline : TextInputType.text,
-            },
-            inputFormatters: widget.field == JobField.price
-                ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
-                : null,
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              errorText: _error,
-              suffixText: widget.field == JobField.price ? '₺' : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _c,
+              autofocus: true,
+              maxLines: multiline ? 5 : 1,
+              keyboardType: switch (widget.field) {
+                JobField.price => const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                _ => multiline ? TextInputType.multiline : TextInputType.text,
+              },
+              inputFormatters: widget.field == JobField.price
+                  ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+                  : null,
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                errorText: _error,
+                suffixText: widget.field == JobField.price ? '₺' : null,
+              ),
+              onSubmitted: multiline ? null : (_) => _save(),
             ),
-            onSubmitted: multiline ? null : (_) => _save(),
-          ),
-          if (widget.suggestions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final s in widget.suggestions)
-                  ActionChip(
+            if (widget.suggestions.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final s in widget.suggestions)
+                    ActionChip(
                       label: Text(s),
-                      onPressed: () => Navigator.pop(context, s)),
-              ],
-            ),
+                      onPressed: () => Navigator.pop(context, s),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Vazgeç')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
         FilledButton(onPressed: _save, child: const Text('Kaydet')),
       ],
     );

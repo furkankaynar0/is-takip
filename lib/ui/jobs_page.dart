@@ -8,6 +8,7 @@ import 'common.dart';
 import 'format.dart';
 import 'inline_edit.dart';
 import 'job_form_page.dart';
+import 'job_view_page.dart';
 
 const _allFilter = 'Tümü';
 const _openFilter = 'Açık işler';
@@ -50,7 +51,8 @@ class _JobsPageState extends State<JobsPage> {
     });
   }
 
-  List<String> get _assignees => (_jobs
+  List<String> get _assignees =>
+      (_jobs
           .map((j) => j.assignee.trim())
           .where((a) => a.isNotEmpty)
           .toSet()
@@ -82,25 +84,32 @@ class _JobsPageState extends State<JobsPage> {
     }).toList();
 
     int cmp(Job a, Job b) => switch (_sortColumn) {
-          0 => compareNoStr(a.customerNo, b.customerNo),
-          1 => a.customerName.toLowerCase().compareTo(b.customerName.toLowerCase()),
-          2 => a.phone.compareTo(b.phone),
-          3 => a.description.toLowerCase().compareTo(b.description.toLowerCase()),
-          4 => a.receivedAt.compareTo(b.receivedAt),
-          5 => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
-          6 => JobStatus.all.indexOf(a.status).compareTo(JobStatus.all.indexOf(b.status)),
-          7 => (a.price ?? 0).compareTo(b.price ?? 0),
-          8 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
-          9 => a.revisionCount.compareTo(b.revisionCount),
-          _ => a.fileCount.compareTo(b.fileCount),
-        };
+      0 => compareNoStr(a.customerNo, b.customerNo),
+      1 => a.customerName.toLowerCase().compareTo(b.customerName.toLowerCase()),
+      2 => a.phone.compareTo(b.phone),
+      3 => a.description.toLowerCase().compareTo(b.description.toLowerCase()),
+      4 => a.receivedAt.compareTo(b.receivedAt),
+      5 => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
+      6 =>
+        JobStatus.all
+            .indexOf(a.status)
+            .compareTo(JobStatus.all.indexOf(b.status)),
+      7 => (a.price ?? 0).compareTo(b.price ?? 0),
+      8 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
+      9 => a.revisionCount.compareTo(b.revisionCount),
+      _ => a.fileCount.compareTo(b.fileCount),
+    };
     list.sort((a, b) => _sortAsc ? cmp(a, b) : cmp(b, a));
     return list;
   }
 
   Future<void> _openJob(Job? job) async {
     await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => JobFormPage(job: job?.copy())));
+      MaterialPageRoute(
+        builder: (_) =>
+            job == null ? const JobFormPage() : JobViewPage(jobId: job.id),
+      ),
+    );
   }
 
   Future<void> _export() async {
@@ -136,19 +145,20 @@ class _JobsPageState extends State<JobsPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : visible.isEmpty
-                    ? Center(
-                        child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          _jobs.isEmpty
-                              ? 'Henüz iş yok. "Yeni iş" ile ilk kaydı ekle.'
-                              : 'Bu filtreye uyan iş yok.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ))
-                    : wide
-                        ? _table(visible)
-                        : _list(visible),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(
+                        _jobs.isEmpty
+                            ? 'Henüz iş yok. "Yeni iş" ile ilk kaydı ekle.'
+                            : 'Bu filtreye uyan iş yok.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : wide
+                ? _table(visible)
+                : _list(visible),
           ),
         ],
       ),
@@ -164,9 +174,11 @@ class _JobsPageState extends State<JobsPage> {
     final status = DropdownButton<String>(
       value: _statusFilter,
       underline: const SizedBox(),
-      items: [_openFilter, _allFilter, ...JobStatus.all]
-          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-          .toList(),
+      items: [
+        _openFilter,
+        _allFilter,
+        ...JobStatus.all,
+      ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
       onChanged: (v) => setState(() => _statusFilter = v!),
     );
     final assignee = DropdownButton<String?>(
@@ -179,31 +191,39 @@ class _JobsPageState extends State<JobsPage> {
       ],
       onChanged: (v) => setState(() => _assigneeFilter = v),
     );
-    final count = Text('${_visible.length} iş',
-        style: Theme.of(context).textTheme.bodySmall);
+    final count = Text(
+      '${_visible.length} iş',
+      style: Theme.of(context).textTheme.bodySmall,
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       child: wide
-          ? Row(children: [
-              Expanded(child: search),
-              const SizedBox(width: 16),
-              status,
-              const SizedBox(width: 16),
-              assignee,
-              const SizedBox(width: 16),
-              count,
-            ])
-          : Column(children: [
-              search,
-              Row(children: [
+          ? Row(
+              children: [
+                Expanded(child: search),
+                const SizedBox(width: 16),
                 status,
-                const SizedBox(width: 12),
-                Flexible(child: assignee),
-                const Spacer(),
+                const SizedBox(width: 16),
+                assignee,
+                const SizedBox(width: 16),
                 count,
-              ]),
-            ]),
+              ],
+            )
+          : Column(
+              children: [
+                search,
+                Row(
+                  children: [
+                    status,
+                    const SizedBox(width: 12),
+                    Flexible(child: assignee),
+                    const Spacer(),
+                    count,
+                  ],
+                ),
+              ],
+            ),
     );
   }
 
@@ -219,45 +239,56 @@ class _JobsPageState extends State<JobsPage> {
         final theme = Theme.of(context);
         return ListTile(
           onTap: () => _openJob(j),
-          title: Row(children: [
-            if (j.customerNo.isNotEmpty) ...[
-              NoBadge(j.customerNo),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Text(
-                j.customerName.isEmpty ? '(isimsiz)' : j.customerName,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-                overflow: TextOverflow.ellipsis,
+          title: Row(
+            children: [
+              if (j.customerNo.isNotEmpty) ...[
+                NoBadge(j.customerNo),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  j.customerName.isEmpty ? '(isimsiz)' : j.customerName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            StatusChip(j.status),
-          ]),
+              StatusChip(j.status),
+            ],
+          ),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (j.description.isNotEmpty)
-                Text(j.description,
-                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(
+                  j.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               const SizedBox(height: 2),
-              Wrap(spacing: 12, children: [
-                Text('Geliş ${fmtDate(j.receivedAt)}'),
-                if (j.dueAt != null)
-                  Text('Teslim ${fmtDate(j.dueAt)}',
+              Wrap(
+                spacing: 12,
+                children: [
+                  Text('Geliş ${fmtDate(j.receivedAt)}'),
+                  if (j.dueAt != null)
+                    Text(
+                      'Teslim ${fmtDate(j.dueAt)}',
                       style: j.isOverdue
                           ? TextStyle(color: theme.colorScheme.error)
-                          : null),
-                if (j.assignee.isNotEmpty) Text('👤 ${j.assignee}'),
-                if (j.price != null) Text(fmtMoney(j.price)),
-                if (j.revisionCount > 0) Text('Rev. ${j.revisionCount}'),
-                if (j.fileCount > 0) Text('📎 ${j.fileCount}'),
-              ]),
+                          : null,
+                    ),
+                  if (j.assignee.isNotEmpty) Text('👤 ${j.assignee}'),
+                  if (j.price != null) Text(fmtMoney(j.price)),
+                  if (j.revisionCount > 0) Text('Rev. ${j.revisionCount}'),
+                  if (j.fileCount > 0) Text('📎 ${j.fileCount}'),
+                ],
+              ),
             ],
           ),
           trailing: j.dirty && _syncOn
               ? const Tooltip(
                   message: 'Henüz gönderilmedi',
-                  child: Icon(Icons.cloud_upload_outlined, size: 18))
+                  child: Icon(Icons.cloud_upload_outlined, size: 18),
+                )
               : null,
         );
       },
@@ -266,21 +297,28 @@ class _JobsPageState extends State<JobsPage> {
 
   Widget _table(List<Job> jobs) {
     void sort(int i, bool asc) => setState(() {
-          _sortColumn = i;
-          _sortAsc = asc;
-        });
+      _sortColumn = i;
+      _sortAsc = asc;
+    });
 
     DataColumn col(String label, {bool numeric = false}) =>
         DataColumn(label: Text(label), numeric: numeric, onSort: sort);
 
     Future<void> edit(Job job, JobField field) async {
-      final changed = await editJobField(context, job.copy(), field,
-          assignees: _assignees);
+      final changed = await editJobField(
+        context,
+        job.copy(),
+        field,
+        assignees: _assignees,
+      );
       if (changed != null) await services.db.save(changed.rec);
     }
 
-    DataCell cell(Job j, JobField? f, Widget child) => DataCell(child,
-        onTap: () => f == null ? _openJob(j) : edit(j, f));
+    DataCell cell(Job j, JobField? f, Widget child) =>
+        DataCell(child,
+            onTap: () => _openJob(j),
+            // Hızlı düzeltme: hücreye çift tıklayınca yalnız o bilgi değişir.
+            onDoubleTap: f == null ? null : () => edit(j, f));
 
     final theme = Theme.of(context);
     return GridScroll(
@@ -304,44 +342,62 @@ class _JobsPageState extends State<JobsPage> {
         ],
         rows: [
           for (final j in jobs)
-            DataRow(cells: [
-              cell(j, null, Text(j.customerNo)),
-              cell(j, null, Text(j.customerName)),
-              cell(j, null, Text(j.phone)),
-              cell(
+            DataRow(
+              cells: [
+                cell(j, null, Text(j.customerNo)),
+                cell(j, null, Text(j.customerName)),
+                cell(j, null, Text(j.phone)),
+                cell(
                   j,
                   JobField.description,
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 320),
-                    child: Text(j.description,
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                  )),
-              cell(j, JobField.receivedAt, Text(fmtDate(j.receivedAt))),
-              cell(
+                    child: Text(
+                      j.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                cell(j, JobField.receivedAt, Text(fmtDate(j.receivedAt))),
+                cell(
                   j,
                   JobField.dueAt,
-                  Text(fmtDate(j.dueAt),
-                      style: j.isOverdue
-                          ? TextStyle(color: theme.colorScheme.error)
-                          : null)),
-              cell(j, JobField.status, StatusChip(j.status)),
-              cell(j, JobField.price, Text(fmtMoney(j.price))),
-              cell(j, JobField.assignee, Text(j.assignee)),
-              cell(j, null,
-                  Text(j.revisionCount == 0 ? '' : '${j.revisionCount}')),
-              cell(j, null, Text(j.fileCount == 0 ? '' : '${j.fileCount}')),
-              DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
-                if (j.dirty && _syncOn)
-                  const Tooltip(
-                      message: 'Henüz gönderilmedi',
-                      child: Icon(Icons.cloud_upload_outlined, size: 16)),
-                IconButton(
-                  tooltip: 'Aç',
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  onPressed: () => _openJob(j),
+                  Text(
+                    fmtDate(j.dueAt),
+                    style: j.isOverdue
+                        ? TextStyle(color: theme.colorScheme.error)
+                        : null,
+                  ),
                 ),
-              ])),
-            ]),
+                cell(j, JobField.status, StatusChip(j.status)),
+                cell(j, JobField.price, Text(fmtMoney(j.price))),
+                cell(j, JobField.assignee, Text(j.assignee)),
+                cell(
+                  j,
+                  null,
+                  Text(j.revisionCount == 0 ? '' : '${j.revisionCount}'),
+                ),
+                cell(j, null, Text(j.fileCount == 0 ? '' : '${j.fileCount}')),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (j.dirty && _syncOn)
+                        const Tooltip(
+                          message: 'Henüz gönderilmedi',
+                          child: Icon(Icons.cloud_upload_outlined, size: 16),
+                        ),
+                      IconButton(
+                        tooltip: 'Aç',
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        onPressed: () => _openJob(j),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );

@@ -80,7 +80,8 @@ Uygulamada dört sayfa var: **İşler**, **Cariler**, **Mesajlar** ve **Üyeler*
   - **Bilgiler:** iş tanımı, tarihler, durum, ücret, sorumlu.
   - **Revizyonlar:** müşterinin istediği her değişiklik ayrı kayıt olarak (R1, R2...) tarih ve kaydeden kişiyle saklanır.
   - **Dosyalar:** fotoğraf, PDF, çizim (DWG/STEP), Excel... her türlü dosya. Eklenen dosyalar buluta **yedeklenir** ve diğer cihazlara iner. Dosyaya dokununca açılır.
-- Bilgisayardaki tabloda hücreye tıklayarak sadece o bilgiyi değiştirebilirsin (Excel gibi). Sütun başlığına tıklayınca sıralanır.
+- Bir işe dokununca önce **sade görünüm** açılır: cari no, iş tanımı, tarihler, en altta revizyonlar ve dosyalar. Değiştirmek için sağ üstteki **Düzenle**'ye bas.
+- Bilgisayardaki tabloda hücreye **çift tıklayarak** sadece o bilgiyi değiştirebilirsin (Excel gibi). Sütun başlığına tıklayınca sıralanır.
 - Teslim tarihi geçmiş işler kırmızı görünür.
 - İş ekranındaki **yazıcı simgesi** o işin çıktısını (bilgiler, revizyonlar, dosya listesi) **PDF, Excel ya da Word** olarak verir.
 

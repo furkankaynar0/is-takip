@@ -46,9 +46,11 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   const Center(child: BrandLogo(width: 240)),
                   const SizedBox(height: 8),
-                  Text('DMK Takip',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium),
+                  Text(
+                    'DMK Takip',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium,
+                  ),
                   const SizedBox(height: 24),
                   TextField(
                     controller: _email,
@@ -69,7 +71,8 @@ class _LoginPageState extends State<LoginPage> {
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         icon: Icon(
-                            _hide ? Icons.visibility : Icons.visibility_off),
+                          _hide ? Icons.visibility : Icons.visibility_off,
+                        ),
                         onPressed: () => setState(() => _hide = !_hide),
                       ),
                     ),
@@ -78,8 +81,10 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    Text(_error!,
-                        style: TextStyle(color: theme.colorScheme.error)),
+                    Text(
+                      _error!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
                   ],
                   const SizedBox(height: 20),
                   FilledButton(
@@ -88,7 +93,8 @@ class _LoginPageState extends State<LoginPage> {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Text('Giriş yap'),
                   ),
                   const SizedBox(height: 16),
@@ -100,9 +106,10 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                const SetupPage(fromSettings: true))),
+                      MaterialPageRoute(
+                        builder: (_) => const SetupPage(fromSettings: true),
+                      ),
+                    ),
                     child: const Text('Bulut ayarlarını değiştir'),
                   ),
                 ],

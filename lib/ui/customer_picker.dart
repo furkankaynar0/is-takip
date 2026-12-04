@@ -41,43 +41,46 @@ class _PickerDialogState extends State<_PickerDialog> {
       content: SizedBox(
         width: 480,
         height: 460,
-        child: Column(children: [
-          TextField(
-            autofocus: true,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Cari no, ad veya telefon',
-              border: OutlineInputBorder(),
-              isDense: true,
+        child: Column(
+          children: [
+            TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Cari no, ad veya telefon',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _q = v),
+              onSubmitted: (_) {
+                if (list.length == 1) Navigator.pop(context, list.first);
+              },
             ),
-            onChanged: (v) => setState(() => _q = v),
-            onSubmitted: (_) {
-              if (list.length == 1) Navigator.pop(context, list.first);
-            },
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: list.isEmpty
-                ? const Center(child: Text('Cari bulunamadı.'))
-                : ListView.builder(
-                    itemCount: list.length,
-                    itemBuilder: (_, i) {
-                      final c = list[i];
-                      return ListTile(
-                        leading: NoBadge(c.no),
-                        title: Text(c.name),
-                        subtitle: c.phone.isEmpty ? null : Text(c.phone),
-                        onTap: () => Navigator.pop(context, c),
-                      );
-                    },
-                  ),
-          ),
-        ]),
+            const SizedBox(height: 8),
+            Expanded(
+              child: list.isEmpty
+                  ? const Center(child: Text('Cari bulunamadı.'))
+                  : ListView.builder(
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final c = list[i];
+                        return ListTile(
+                          leading: NoBadge(c.no),
+                          title: Text(c.name),
+                          subtitle: c.phone.isEmpty ? null : Text(c.phone),
+                          onTap: () => Navigator.pop(context, c),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Vazgeç')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
       ],
     );
   }

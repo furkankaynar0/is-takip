@@ -143,6 +143,15 @@ class Services extends ChangeNotifier {
       await _initSupabase(url, key);
       await Supabase.instance.client.from('records').select('id').limit(1);
     } on PostgrestException catch (e) {
+      // 42501: tablo var ama giriş yapmadan okunamıyor. Bu beklenen durum,
+      // giriş sonrası çalışır.
+      if (e.code == '42501' || e.message.contains('permission denied')) {
+        final changed = url != settings.supabaseUrl;
+        await settings.saveCloud(url, key);
+        if (changed) await db.resetSyncState();
+        notifyListeners();
+        return null;
+      }
       if (e.code == '42P01' ||
           e.code == 'PGRST205' ||
           e.message.contains('does not exist') ||

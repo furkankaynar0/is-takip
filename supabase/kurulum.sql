@@ -42,7 +42,9 @@ alter table public.records enable row level security;
 
 -- Yeni projelerde tablolara API erişimi otomatik verilmeyebilir; giriş yapan
 -- kullanıcılara açıkça ver (satır güvenliği yine de geçerlidir).
-grant usage on schema public to authenticated;
+grant usage on schema public to anon, authenticated;
+-- anon yalnızca bağlantı denemesi için; satır güvenliği yüzünden hiçbir satır görmez.
+grant select on public.records to anon;
 grant select, insert, update, delete on public.records to authenticated;
 
 drop policy if exists "Girisli kullanicilar kayitlari gorur" on public.records;

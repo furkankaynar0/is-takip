@@ -1,19 +1,19 @@
-﻿; İş Takip - Windows kurulum dosyası (Inno Setup)
+﻿; DMK Takip - Windows kurulum dosyası (Inno Setup)
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
 
 [Setup]
 AppId={{6B1F6D7E-3C1A-4E0B-9F3E-2A7C5D4B8E11}
-AppName=İş Takip
+AppName=DMK Takip
 AppVersion={#AppVersion}
-AppPublisher=İş Takip
+AppPublisher=Deniz Makina Kalıp
 DefaultDirName={autopf}\IsTakip
-DefaultGroupName=İş Takip
+DefaultGroupName=DMK Takip
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\build\installer
-OutputBaseFilename=IsTakip-Kurulum
+OutputBaseFilename=DMKTakip-Kurulum
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -31,8 +31,8 @@ Name: "desktopicon"; Description: "Masaüstüne kısayol oluştur"; GroupDescrip
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\İş Takip"; Filename: "{app}\is_takip.exe"
-Name: "{autodesktop}\İş Takip"; Filename: "{app}\is_takip.exe"; Tasks: desktopicon
+Name: "{group}\DMK Takip"; Filename: "{app}\is_takip.exe"
+Name: "{autodesktop}\DMK Takip"; Filename: "{app}\is_takip.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\is_takip.exe"; Description: "İş Takip'i aç"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\is_takip.exe"; Description: "DMK Takip'i aç"; Flags: nowait postinstall skipifsilent

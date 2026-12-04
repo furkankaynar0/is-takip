@@ -6,33 +6,33 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'job.dart';
+import 'record.dart';
 import 'local_db.dart';
 
 /// Bulutla konuşan kısım. Testlerde sahtesiyle değiştirilebilsin diye ayrı.
 abstract class RemoteStore {
-  /// [since] zamanından (sunucu saati) sonra değişen işler ve bunların en
+  /// [since] zamanından (sunucu saati) sonra değişen kayıtlar ve bunların en
   /// yeni sunucu zamanı.
-  Future<(List<Job>, DateTime?)> changedSince(DateTime? since);
-  Future<void> upsert(Job job);
-  Future<void> uploadPhoto(String remotePath, Uint8List bytes);
-  Future<Uint8List> downloadPhoto(String remotePath);
+  Future<(List<Rec>, DateTime?)> changedSince(DateTime? since);
+  Future<void> upsert(Rec rec);
+  Future<void> uploadFile(String remotePath, Uint8List bytes);
+  Future<Uint8List> downloadFile(String remotePath);
 }
 
 class SupabaseRemoteStore implements RemoteStore {
   SupabaseRemoteStore(this.client);
 
   final SupabaseClient client;
-  static const bucket = 'photos';
+  static const bucket = 'files';
 
   @override
-  Future<(List<Job>, DateTime?)> changedSince(DateTime? since) async {
-    final result = <Job>[];
+  Future<(List<Rec>, DateTime?)> changedSince(DateTime? since) async {
+    final result = <Rec>[];
     DateTime? newest;
     const pageSize = 500;
     var from = 0;
     while (true) {
-      var q = client.from('jobs').select();
+      var q = client.from('records').select();
       if (since != null) {
         q = q.gt('server_updated_at', since.toUtc().toIso8601String());
       }
@@ -40,7 +40,7 @@ class SupabaseRemoteStore implements RemoteStore {
           .order('server_updated_at')
           .range(from, from + pageSize - 1);
       for (final r in rows) {
-        result.add(Job.fromRemote(r));
+        result.add(Rec.fromRemote(r));
         final t = DateTime.parse(r['server_updated_at'] as String);
         if (newest == null || t.isAfter(newest)) newest = t;
       }
@@ -51,18 +51,18 @@ class SupabaseRemoteStore implements RemoteStore {
   }
 
   @override
-  Future<void> upsert(Job job) async {
-    await client.from('jobs').upsert(job.toRemote());
+  Future<void> upsert(Rec rec) async {
+    await client.from('records').upsert(rec.toRemote());
   }
 
   @override
-  Future<void> uploadPhoto(String remotePath, Uint8List bytes) async {
+  Future<void> uploadFile(String remotePath, Uint8List bytes) async {
     await client.storage.from(bucket).uploadBinary(remotePath, bytes,
-        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+        fileOptions: const FileOptions(upsert: true));
   }
 
   @override
-  Future<Uint8List> downloadPhoto(String remotePath) =>
+  Future<Uint8List> downloadFile(String remotePath) =>
       client.storage.from(bucket).download(remotePath);
 }
 
@@ -72,10 +72,10 @@ enum SyncState { off, idle, syncing, offline, error }
 /// cihazdaki değişiklikleri gönderir. Dakikada bir, internet gelince ve her
 /// değişiklikten kısa süre sonra kendiliğinden çalışır.
 class SyncService extends ChangeNotifier {
-  SyncService(this.db, {required this.photoDir});
+  SyncService(this.db, {required this.fileDir});
 
   final LocalDb db;
-  final String photoDir;
+  final String fileDir;
 
   RemoteStore? _remote;
   Timer? _timer;
@@ -174,40 +174,40 @@ class SyncService extends ChangeNotifier {
         ? null
         : DateTime.parse(lastPullText).subtract(_overlap);
     final (changed, newest) = await remote.changedSince(since);
-    for (final job in changed) {
-      await db.mergeRemote(job);
+    for (final rec in changed) {
+      await db.mergeRemote(rec);
     }
     if (newest != null) {
       await db.setMeta('last_pull', newest.toUtc().toIso8601String());
     }
 
-    // 2) Cihazdaki değişiklikleri gönder (önce fotoğraflar).
-    for (final job in await db.dirtyJobs()) {
-      for (final photo in await db.photosToUpload(job.id)) {
-        final file = File(photo.localPath!);
+    // 2) Cihazdaki değişiklikleri gönder (önce dosyalar).
+    for (final rec in await db.dirtyRecords()) {
+      for (final f in await db.filesToUpload(rec.id)) {
+        final file = File(f.localPath!);
         if (!file.existsSync()) {
-          await db.removePhoto(photo);
+          await db.removeFile(f);
           continue;
         }
-        final path = '${job.id}/${photo.id}.jpg';
-        await remote.uploadPhoto(path, await file.readAsBytes());
-        photo.remotePath = path;
-        await db.updatePhoto(photo);
+        final path = Attachment.remotePathFor(rec.id, f.id, f.name);
+        await remote.uploadFile(path, await file.readAsBytes());
+        f.remotePath = path;
+        await db.updateFile(f);
       }
-      await db.refreshPhotoList(job);
-      await remote.upsert(job);
-      await db.markClean(job);
+      await db.refreshFileList(rec);
+      await remote.upsert(rec);
+      await db.markClean(rec);
     }
 
-    // 3) Başka cihazlardan gelen fotoğrafları indir.
-    for (final photo in await db.photosToDownload()) {
+    // 3) Başka cihazlardan gelen dosyaları indir.
+    for (final f in await db.filesToDownload()) {
       try {
-        final bytes = await remote.downloadPhoto(photo.remotePath!);
-        final file = File(p.join(photoDir, '${photo.id}.jpg'));
+        final bytes = await remote.downloadFile(f.remotePath!);
+        final file = File(p.join(fileDir, f.id, safeFileName(f.name)));
         await file.parent.create(recursive: true);
         await file.writeAsBytes(bytes);
-        photo.localPath = file.path;
-        await db.updatePhoto(photo);
+        f.localPath = file.path;
+        await db.updateFile(f);
       } on StorageException {
         // Silinmiş olabilir; bir sonraki turda tekrar denenir.
       }

@@ -7,76 +7,125 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import 'job.dart';
+import 'models.dart';
 
-/// İş listesini .xlsx dosyasına çevirir.
-List<int> buildJobsXlsx(List<Job> jobs) {
+/// Excel'e yazılacak bir sayfa.
+class SheetSpec {
+  SheetSpec(this.name, this.headers, this.rows, {this.widths});
+  final String name;
+  final List<String> headers;
+  final List<List<Object?>> rows; // String, num, DateTime ya da null
+  final List<double>? widths;
+}
+
+List<int> buildXlsx(List<SheetSpec> sheets) {
   final excel = xl.Excel.createExcel();
-  const sheetName = 'İşler';
-  excel.rename(excel.getDefaultSheet()!, sheetName);
-  final sheet = excel[sheetName];
-
-  const headers = [
-    'Müşteri',
-    'Telefon',
-    'İş tanımı',
-    'Geliş tarihi',
-    'Teslim tarihi',
-    'Durum',
-    'Ücret (₺)',
-    'Sorumlu',
-    'Fotoğraf sayısı',
-    'Son değişiklik',
-  ];
+  final defaultName = excel.getDefaultSheet()!;
   final headerStyle = xl.CellStyle(
     bold: true,
-    backgroundColorHex: xl.ExcelColor.fromHexString('#D9E1F2'),
+    backgroundColorHex: xl.ExcelColor.fromHexString('#EAD9C6'),
   );
-  for (var i = 0; i < headers.length; i++) {
-    final cell =
-        sheet.cell(xl.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
-    cell.value = xl.TextCellValue(headers[i]);
-    cell.cellStyle = headerStyle;
-  }
-
-  xl.CellValue date(DateTime d) =>
-      xl.DateCellValue(year: d.year, month: d.month, day: d.day);
-
-  for (var r = 0; r < jobs.length; r++) {
-    final j = jobs[r];
-    final values = <xl.CellValue?>[
-      xl.TextCellValue(j.customerName),
-      xl.TextCellValue(j.phone),
-      xl.TextCellValue(j.description),
-      date(j.receivedAt),
-      j.dueAt == null ? null : date(j.dueAt!),
-      xl.TextCellValue(j.status),
-      j.price == null ? null : xl.DoubleCellValue(j.price!),
-      xl.TextCellValue(j.assignee),
-      xl.IntCellValue(j.photoCount),
-      xl.TextCellValue(DateFormat('dd.MM.yyyy HH:mm').format(j.updatedAt)),
-    ];
-    for (var c = 0; c < values.length; c++) {
-      if (values[c] == null) continue;
-      sheet
-          .cell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r + 1))
-          .value = values[c];
+  for (var si = 0; si < sheets.length; si++) {
+    final spec = sheets[si];
+    if (si == 0) excel.rename(defaultName, spec.name);
+    final sheet = excel[spec.name];
+    for (var c = 0; c < spec.headers.length; c++) {
+      final cell = sheet
+          .cell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 0));
+      cell.value = xl.TextCellValue(spec.headers[c]);
+      cell.cellStyle = headerStyle;
     }
-  }
-
-  const widths = [24.0, 16.0, 40.0, 14.0, 14.0, 14.0, 12.0, 16.0, 10.0, 18.0];
-  for (var i = 0; i < widths.length; i++) {
-    sheet.setColumnWidth(i, widths[i]);
+    for (var r = 0; r < spec.rows.length; r++) {
+      final row = spec.rows[r];
+      for (var c = 0; c < row.length; c++) {
+        final v = row[c];
+        final xl.CellValue? cv = switch (v) {
+          null => null,
+          final DateTime d =>
+            xl.DateCellValue(year: d.year, month: d.month, day: d.day),
+          final int n => xl.IntCellValue(n),
+          final num n => xl.DoubleCellValue(n.toDouble()),
+          _ => xl.TextCellValue('$v'),
+        };
+        if (cv == null) continue;
+        sheet
+            .cell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r + 1))
+            .value = cv;
+      }
+    }
+    final widths = spec.widths;
+    if (widths != null) {
+      for (var i = 0; i < widths.length; i++) {
+        sheet.setColumnWidth(i, widths[i]);
+      }
+    }
   }
   return excel.save()!;
 }
 
+final _stamp = DateFormat('dd.MM.yyyy HH:mm');
+
+SheetSpec jobsSheet(List<Job> jobs) => SheetSpec(
+      'İşler',
+      const [
+        'Cari No', 'Müşteri', 'Telefon', 'İş tanımı', 'Geliş tarihi',
+        'Teslim tarihi', 'Durum', 'Ücret (₺)', 'Sorumlu', 'Revizyon',
+        'Dosya', 'Son değişiklik',
+      ],
+      [
+        for (final j in jobs)
+          [
+            j.customerNo, j.customerName, j.phone, j.description, j.receivedAt,
+            j.dueAt, j.status, j.price, j.assignee, j.revisionCount,
+            j.fileCount, _stamp.format(j.updatedAt),
+          ],
+      ],
+      widths: const [10, 24, 16, 40, 14, 14, 14, 12, 16, 10, 8, 18],
+    );
+
+SheetSpec customersSheet(List<Customer> list) => SheetSpec(
+      'Cariler',
+      const ['Cari No', 'Ad / Ünvan', 'Telefon', 'E-posta', 'Adres',
+        'Vergi No', 'Notlar'],
+      [
+        for (final c in list)
+          [c.no, c.name, c.phone, c.email, c.address, c.taxNo, c.notes],
+      ],
+      widths: const [10, 30, 16, 24, 40, 14, 30],
+    );
+
+SheetSpec stockSheet(List<StockItem> list) => SheetSpec(
+      'Malzemeler',
+      const ['Kod', 'Malzeme', 'Birim', 'Stok', 'Asgari stok',
+        'Birim fiyat (₺)', 'Notlar'],
+      [
+        for (final m in list)
+          [m.code, m.name, m.unit, m.stock, m.minStock, m.price, m.notes],
+      ],
+      widths: const [12, 30, 10, 10, 12, 14, 30],
+    );
+
+SheetSpec movesSheet(List<(MaterialMove, StockItem?)> list) => SheetSpec(
+      'Stok hareketleri',
+      const ['Tarih', 'Kod', 'Malzeme', 'Giriş', 'Çıkış', 'İş', 'Açıklama',
+        'Kaydeden'],
+      [
+        for (final (m, s) in list)
+          [
+            m.date, s?.code ?? '', s?.name ?? '', m.qty > 0 ? m.qty : null,
+            m.qty < 0 ? -m.qty : null, m.jobLabel, m.note, m.author,
+          ],
+      ],
+      widths: const [14, 12, 30, 10, 10, 24, 30, 14],
+    );
+
 /// Dosyayı kaydeder. Windows'ta "Farklı kaydet" penceresi açılır, Android'de
 /// paylaşma menüsü (Drive, WhatsApp, e-posta...) açılır.
 /// Kaydedilen yolu döndürür, vazgeçilirse null.
-Future<String?> exportJobs(List<Job> jobs) async {
-  final bytes = buildJobsXlsx(jobs);
-  final name = 'isler_${DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now())}.xlsx';
+Future<String?> saveXlsx(String baseName, List<SheetSpec> sheets) async {
+  final bytes = buildXlsx(sheets);
+  final name =
+      '${baseName}_${DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now())}.xlsx';
 
   if (Platform.isAndroid || Platform.isIOS) {
     final dir = await getTemporaryDirectory();
@@ -84,7 +133,7 @@ Future<String?> exportJobs(List<Job> jobs) async {
     await file.writeAsBytes(bytes);
     await SharePlus.instance.share(ShareParams(
       files: [XFile(file.path)],
-      subject: 'İş listesi',
+      subject: name,
     ));
     return file.path;
   }

@@ -1,36 +1,40 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
-import 'package:uuid/uuid.dart';
 
-import '../data/job.dart';
+import '../data/models.dart';
+import '../data/record.dart';
 import '../main.dart';
+import 'common.dart';
+import 'customer_form_page.dart';
+import 'customer_picker.dart';
 import 'format.dart';
 
-const _uuid = Uuid();
-
-/// Yeni iş ekleme ya da var olan işi düzenleme ekranı.
+/// Yeni iş ekleme ya da var olan işi düzenleme ekranı: Bilgiler, Revizyonlar
+/// ve Dosyalar sekmeleri.
 class JobFormPage extends StatefulWidget {
-  const JobFormPage({super.key, this.job});
+  const JobFormPage({super.key, this.job, this.customer});
 
   final Job? job;
+
+  /// Cari sayfasından "yeni iş" ile gelindiyse.
+  final Customer? customer;
 
   @override
   State<JobFormPage> createState() => _JobFormPageState();
 }
 
 class _JobFormPageState extends State<JobFormPage> {
-  late final bool _isNew = widget.job == null;
-  late final Job _job = widget.job ??
-      Job(
-        id: _uuid.v4(),
-        receivedAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
+  late bool _isNew = widget.job == null;
+  late final Job _job = widget.job ?? Job.create();
 
+  late final _customerNo = TextEditingController(text: _job.customerNo);
   late final _customer = TextEditingController(text: _job.customerName);
   late final _phone = TextEditingController(text: _job.phone);
   late final _desc = TextEditingController(text: _job.description);
@@ -41,18 +45,23 @@ class _JobFormPageState extends State<JobFormPage> {
   late final _assignee = TextEditingController(text: _job.assignee);
 
   final _formKey = GlobalKey<FormState>();
-  List<JobPhoto> _photos = [];
-  final List<JobPhoto> _added = [];
-  final List<JobPhoto> _removed = [];
+  Customer? _linked;
+  String? _noMessage;
+  Timer? _lookupTimer;
   List<String> _assignees = [];
+  List<Revision> _revisions = [];
+  List<Attachment> _files = [];
   bool _changed = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _loadPhotos();
-    services.db.allJobs().then((jobs) {
+    if (widget.customer != null) _applyCustomer(widget.customer!);
+    _loadExtras();
+    services.db.addListener(_loadExtras);
+    if (_job.customerNo.isNotEmpty) _lookup(initial: true);
+    services.repo.jobs().then((jobs) {
       if (!mounted) return;
       setState(() {
         _assignees = jobs
@@ -68,360 +77,613 @@ class _JobFormPageState extends State<JobFormPage> {
     }
   }
 
-  Future<void> _loadPhotos() async {
-    final list = await services.db.photosOf(_job.id);
+  @override
+  void dispose() {
+    services.db.removeListener(_loadExtras);
+    _lookupTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadExtras() async {
+    final revs = await services.repo.revisionsOf(_job.id);
+    final files = await services.db.filesOf(_job.id);
     if (!mounted) return;
     setState(() {
-      _photos = [
-        ...list.where((ph) => !_removed.any((r) => r.id == ph.id)),
-        ..._added.where((a) => !list.any((ph) => ph.id == a.id)),
-      ];
+      _revisions = revs;
+      _files = files;
     });
   }
 
-  Future<void> _addPhoto(ImageSource source) async {
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 75,
-      );
-      if (picked == null) return;
-      final id = _uuid.v4();
-      final dest = p.join(services.photoDir, '$id.jpg');
-      await File(picked.path).copy(dest);
-      final photo = JobPhoto(id: id, jobId: _job.id, localPath: dest);
+  // ---------------- Cari ----------------
+
+  void _applyCustomer(Customer c) {
+    _linked = c;
+    _customerNo.text = c.no;
+    _customer.text = c.name;
+    _phone.text = c.phone;
+    _noMessage = null;
+    _changed = true;
+  }
+
+  void _onNoChanged(String _) {
+    _changed = true;
+    _lookupTimer?.cancel();
+    _lookupTimer = Timer(const Duration(milliseconds: 400), _lookup);
+  }
+
+  Future<void> _lookup({bool initial = false}) async {
+    final no = _customerNo.text.trim();
+    if (no.isEmpty) {
       setState(() {
-        _added.add(photo);
-        _photos.add(photo);
-        _changed = true;
+        _linked = null;
+        _noMessage = null;
       });
-    } catch (e) {
-      _snack('Fotoğraf eklenemedi: $e');
+      return;
     }
-  }
-
-  void _removePhoto(JobPhoto photo) {
+    final c = await services.repo.customerByNo(no);
+    if (!mounted) return;
     setState(() {
-      _photos.removeWhere((ph) => ph.id == photo.id);
-      if (_added.any((a) => a.id == photo.id)) {
-        _added.removeWhere((a) => a.id == photo.id);
-        try {
-          File(photo.localPath!).deleteSync();
-        } catch (_) {}
+      if (c != null) {
+        if (initial) {
+          _linked = c;
+        } else {
+          _applyCustomer(c);
+          _customerNo.text = no; // yazılanı koru
+        }
       } else {
-        _removed.add(photo);
+        _linked = null;
+        _noMessage = 'Bu numarada cari yok.';
       }
-      _changed = true;
     });
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
+  Future<void> _pickCustomer() async {
+    final c = await pickCustomer(context);
+    if (c != null) setState(() => _applyCustomer(c));
+  }
+
+  Future<void> _newCustomer() async {
+    final c = await Navigator.of(context).push<Customer>(MaterialPageRoute(
+        builder: (_) => CustomerFormPage(
+              presetNo: _customerNo.text.trim(),
+              presetName: _customer.text.trim(),
+              presetPhone: _phone.text.trim(),
+            )));
+    if (c != null) setState(() => _applyCustomer(c));
+  }
+
+  // ---------------- Kaydetme ----------------
+
+  void _applyFields() {
     _job
+      ..customerNo = _customerNo.text.trim()
       ..customerName = _customer.text.trim()
       ..phone = _phone.text.trim()
+      ..customerId = _linked?.id ?? ''
       ..description = _desc.text.trim()
       ..price = parseMoney(_price.text)
       ..assignee = _assignee.text.trim();
-    for (final ph in _added) {
-      await services.db.addPhoto(ph);
+  }
+
+  /// İşi kaydeder. [stay] doğruysa ekran açık kalır (sekme işlemleri için).
+  Future<bool> _save({bool stay = false}) async {
+    if (!_formKey.currentState!.validate()) {
+      if (stay) showSnack(context, 'Önce Bilgiler sekmesinde müşteri adını gir.');
+      return false;
     }
-    for (final ph in _removed) {
-      await services.db.removePhoto(ph);
-    }
-    await services.db.saveJob(_job);
-    if (mounted) Navigator.of(context).pop();
+    setState(() => _saving = true);
+    _applyFields();
+    await services.db.save(_job.rec);
+    if (!mounted) return true;
+    setState(() {
+      _saving = false;
+      _isNew = false;
+      _changed = false;
+    });
+    if (!stay) Navigator.of(context).pop();
+    return true;
   }
 
   Future<void> _delete() async {
-    final ok = await _ask('Bu iş silinsin mi?',
-        'Silinen iş tüm cihazlardan kalkar.', 'Sil');
+    final ok = await confirm(context, 'Bu iş silinsin mi?',
+        'Silinen iş tüm cihazlardan kalkar.', yes: 'Sil');
     if (!ok) return;
-    await services.db.deleteJob(_job);
+    await services.db.delete(_job.rec);
     if (mounted) Navigator.of(context).pop();
   }
 
-  /// Kaydetmeden çıkarken eklenen fotoğraf dosyalarını temizler.
-  void _discard() {
-    for (final ph in _added) {
-      try {
-        File(ph.localPath!).deleteSync();
-      } catch (_) {}
+  // ---------------- Revizyonlar ----------------
+
+  Future<void> _editRevision(Revision? rev) async {
+    if (_isNew || _changed) {
+      if (!await _save(stay: true)) return;
+    }
+    if (!mounted) return;
+    final nextNo = _revisions.isEmpty ? 1 : _revisions.first.no + 1;
+    final r = rev ?? Revision.create(_job.id, nextNo);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _RevisionDialog(rev: r, isNew: rev == null),
+    );
+    if (result == 'save') {
+      if (r.author.isEmpty) r.author = services.authorName;
+      await services.db.save(r.rec);
+    } else if (result == 'delete') {
+      await services.db.delete(r.rec);
     }
   }
 
-  Future<bool> _ask(String title, String body, String yes) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Vazgeç')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
-          ],
-        ),
-      ) ??
-      false;
+  // ---------------- Dosyalar ----------------
 
-  void _snack(String t) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-
-  Future<void> _pickDate({required bool due}) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (due ? _job.dueAt : _job.receivedAt) ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked == null) return;
-    setState(() {
-      if (due) {
-        _job.dueAt = picked;
-      } else {
-        _job.receivedAt = picked;
+  Future<void> _addFiles(Future<List<(String path, String name)>> Function() pick) async {
+    if (_isNew || _changed) {
+      if (!await _save(stay: true)) return;
+    }
+    try {
+      final picked = await pick();
+      if (picked.isEmpty) return;
+      for (final (path, name) in picked) {
+        final size = await File(path).length();
+        if (size > 50 * 1024 * 1024) {
+          if (mounted) showSnack(context, '$name 50 MB\'den büyük, eklenmedi.');
+          continue;
+        }
+        final id = newId();
+        final dest = p.join(services.fileDir, id, safeFileName(name));
+        await Directory(p.dirname(dest)).create(recursive: true);
+        await File(path).copy(dest);
+        await services.db.addFile(
+            Attachment(id: id, ownerId: _job.id, name: name, localPath: dest));
       }
-      _changed = true;
-    });
+      await services.db.save(_job.rec); // buluta gönderilsin
+      if (mounted) showSnack(context, '${picked.length} dosya eklendi.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Dosya eklenemedi: $e');
+    }
   }
+
+  Future<List<(String, String)>> _pickImage(ImageSource source) async {
+    final x = await ImagePicker().pickImage(
+        source: source, maxWidth: 2000, maxHeight: 2000, imageQuality: 80);
+    if (x == null) return [];
+    var name = x.name;
+    if (source == ImageSource.camera || name.isEmpty) {
+      final now = DateTime.now();
+      name = 'foto_${now.year}${_two(now.month)}${_two(now.day)}_'
+          '${_two(now.hour)}${_two(now.minute)}${_two(now.second)}.jpg';
+    }
+    return [(x.path, name)];
+  }
+
+  Future<List<(String, String)>> _pickAnyFiles() async {
+    final files = await openFiles();
+    return [for (final f in files) (f.path, f.name)];
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  Future<void> _removeFile(Attachment f) async {
+    final ok = await confirm(
+        context, 'Dosya silinsin mi?', '"${f.name}" tüm cihazlardan kalkar.',
+        yes: 'Sil');
+    if (!ok) return;
+    await services.db.removeFile(f);
+    await services.db.save(_job.rec);
+  }
+
+  Future<void> _openFile(Attachment f) async {
+    final path = f.localPath;
+    if (path == null || !File(path).existsSync()) {
+      showSnack(context, 'Dosya henüz bu cihaza inmedi. İnternet gelince iner.');
+      return;
+    }
+    if (f.isImage) {
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(f.name)),
+                backgroundColor: Colors.black,
+                body: Center(
+                    child: InteractiveViewer(child: Image.file(File(path)))),
+              )));
+      return;
+    }
+    final r = await OpenFilex.open(path);
+    if (r.type != ResultType.done && mounted) {
+      showSnack(context, 'Bu dosyayı açacak uygulama bulunamadı.');
+    }
+  }
+
+  // ---------------- Ekran ----------------
 
   @override
   Widget build(BuildContext context) {
-    final canUseCamera = Platform.isAndroid || Platform.isIOS;
-    const gap = SizedBox(height: 14);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        if (_saving) return;
+        if (didPop || _saving) return;
         if (!_changed ||
-            await _ask('Değişiklikler kaydedilmedi',
-                'Kaydetmeden çıkmak istiyor musun?', 'Çık')) {
-          _discard();
+            await confirm(context, 'Değişiklikler kaydedilmedi',
+                'Kaydetmeden çıkmak istiyor musun?',
+                yes: 'Çık')) {
           if (context.mounted) Navigator.of(context).pop();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(_isNew ? 'Yeni iş' : 'İşi düzenle'),
-          actions: [
-            if (!_isNew)
-              IconButton(
-                tooltip: 'Sil',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: _delete,
+      child: DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(_isNew ? 'Yeni iş' : 'İş'),
+            actions: [
+              if (!_isNew)
+                IconButton(
+                  tooltip: 'Sil',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _delete,
+                ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton.tonalIcon(
+                  onPressed: _saving ? null : () => _save(),
+                  icon: const Icon(Icons.check),
+                  label: const Text('Kaydet'),
+                ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: const Icon(Icons.check),
-                label: const Text('Kaydet'),
-              ),
-            ),
-          ],
-        ),
-        body: Form(
-          key: _formKey,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextFormField(
-                    controller: _customer,
-                    decoration: const InputDecoration(
-                        labelText: 'Müşteri adı *',
-                        border: OutlineInputBorder()),
-                    textCapitalization: TextCapitalization.words,
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Müşteri adı gerekli'
-                        : null,
-                  ),
-                  gap,
-                  TextFormField(
-                    controller: _phone,
-                    decoration: InputDecoration(
-                      labelText: 'Telefon',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: _phone.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Kopyala',
-                              icon: const Icon(Icons.copy, size: 18),
-                              onPressed: () {
-                                Clipboard.setData(
-                                    ClipboardData(text: _phone.text));
-                                _snack('Telefon kopyalandı');
-                              },
-                            ),
-                    ),
-                    keyboardType: TextInputType.phone,
-                  ),
-                  gap,
-                  TextFormField(
-                    controller: _desc,
-                    decoration: const InputDecoration(
-                        labelText: 'İş tanımı',
-                        alignLabelWithHint: true,
-                        border: OutlineInputBorder()),
-                    maxLines: 4,
-                    minLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                  gap,
-                  Row(children: [
-                    Expanded(
-                      child: _DateBox(
-                        label: 'Geliş tarihi',
-                        value: _job.receivedAt,
-                        onTap: () => _pickDate(due: false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _DateBox(
-                        label: 'Teslim tarihi',
-                        value: _job.dueAt,
-                        onTap: () => _pickDate(due: true),
-                        onClear: _job.dueAt == null
-                            ? null
-                            : () => setState(() {
-                                  _job.dueAt = null;
-                                  _changed = true;
-                                }),
-                      ),
-                    ),
-                  ]),
-                  gap,
-                  Row(children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _job.status,
-                        decoration: const InputDecoration(
-                            labelText: 'Durum', border: OutlineInputBorder()),
-                        items: JobStatus.all
-                            .map((s) => DropdownMenuItem(
-                                value: s, child: StatusChip(s)))
-                            .toList(),
-                        onChanged: (v) => setState(() {
-                          _job.status = v!;
-                          _changed = true;
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _price,
-                        decoration: const InputDecoration(
-                            labelText: 'Ücret',
-                            suffixText: '₺',
-                            border: OutlineInputBorder()),
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
-                        ],
-                        validator: (v) => (v != null &&
-                                v.trim().isNotEmpty &&
-                                parseMoney(v) == null)
-                            ? 'Geçerli bir tutar yaz'
-                            : null,
-                      ),
-                    ),
-                  ]),
-                  gap,
-                  TextFormField(
-                    controller: _assignee,
-                    decoration: const InputDecoration(
-                        labelText: 'Sorumlu kişi',
-                        border: OutlineInputBorder()),
-                    textCapitalization: TextCapitalization.words,
-                  ),
-                  if (_assignees.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      for (final a in _assignees)
-                        ActionChip(
-                          label: Text(a),
-                          onPressed: () => _assignee.text = a,
-                        ),
-                    ]),
-                  ],
-                  const SizedBox(height: 20),
-                  Row(children: [
-                    Text('Fotoğraflar',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const Spacer(),
-                    if (canUseCamera)
-                      TextButton.icon(
-                        onPressed: () => _addPhoto(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: const Text('Çek'),
-                      ),
-                    TextButton.icon(
-                      onPressed: () => _addPhoto(ImageSource.gallery),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: Text(canUseCamera ? 'Galeri' : 'Dosyadan ekle'),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  if (_photos.isEmpty)
-                    const Text('Fotoğraf yok.')
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final ph in _photos)
-                          _PhotoThumb(
-                            photo: ph,
-                            onRemove: () => _removePhoto(ph),
-                          ),
-                      ],
-                    ),
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
+            ],
+            bottom: TabBar(tabs: [
+              const Tab(text: 'Bilgiler'),
+              Tab(text: 'Revizyonlar (${_revisions.length})'),
+              Tab(text: 'Dosyalar (${_files.length})'),
+            ]),
+          ),
+          body: Form(
+            key: _formKey,
+            child: TabBarView(children: [
+              _infoTab(),
+              _revisionsTab(),
+              _filesTab(),
+            ]),
           ),
         ),
       ),
     );
   }
+
+  Widget _centered(Widget child) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: child,
+        ),
+      );
+
+  Widget _infoTab() {
+    const gap = SizedBox(height: 14);
+    final cs = Theme.of(context).colorScheme;
+    return _centered(ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 150,
+            child: TextField(
+              controller: _customerNo,
+              decoration: InputDecoration(
+                labelText: 'Cari No',
+                border: const OutlineInputBorder(),
+                suffixIcon: _linked != null
+                    ? Icon(Icons.check_circle, color: cs.primary, size: 20)
+                    : null,
+              ),
+              keyboardType: TextInputType.text,
+              onChanged: _onNoChanged,
+              onSubmitted: (_) => _lookup(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(spacing: 4, runSpacing: 4, children: [
+              OutlinedButton.icon(
+                onPressed: _pickCustomer,
+                icon: const Icon(Icons.list_alt, size: 18),
+                label: const Text('Cari seç'),
+              ),
+              TextButton.icon(
+                onPressed: _newCustomer,
+                icon: const Icon(Icons.person_add_alt, size: 18),
+                label: const Text('Yeni cari'),
+              ),
+            ]),
+          ),
+        ]),
+        if (_noMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(_noMessage!, style: TextStyle(color: cs.error)),
+          ),
+        gap,
+        TextFormField(
+          controller: _customer,
+          decoration: const InputDecoration(
+              labelText: 'Müşteri adı *', border: OutlineInputBorder()),
+          textCapitalization: TextCapitalization.words,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? 'Müşteri adı gerekli' : null,
+        ),
+        gap,
+        TextFormField(
+          controller: _phone,
+          decoration: InputDecoration(
+            labelText: 'Telefon',
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              tooltip: 'Kopyala',
+              icon: const Icon(Icons.copy, size: 18),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: _phone.text));
+                showSnack(context, 'Telefon kopyalandı');
+              },
+            ),
+          ),
+          keyboardType: TextInputType.phone,
+        ),
+        gap,
+        TextFormField(
+          controller: _desc,
+          decoration: const InputDecoration(
+              labelText: 'İş tanımı',
+              alignLabelWithHint: true,
+              border: OutlineInputBorder()),
+          maxLines: 4,
+          minLines: 2,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        gap,
+        Row(children: [
+          Expanded(
+            child: DateBox(
+              label: 'Geliş tarihi',
+              value: _job.receivedAt,
+              onPicked: (d) => setState(() {
+                _job.receivedAt = d!;
+                _changed = true;
+              }),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DateBox(
+              label: 'Teslim tarihi',
+              value: _job.dueAt,
+              clearable: true,
+              onPicked: (d) => setState(() {
+                _job.dueAt = d;
+                _changed = true;
+              }),
+            ),
+          ),
+        ]),
+        gap,
+        Row(children: [
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: _job.status,
+              decoration: const InputDecoration(
+                  labelText: 'Durum', border: OutlineInputBorder()),
+              items: JobStatus.all
+                  .map((s) => DropdownMenuItem(value: s, child: StatusChip(s)))
+                  .toList(),
+              onChanged: (v) => setState(() {
+                _job.status = v!;
+                _changed = true;
+              }),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextFormField(
+              controller: _price,
+              decoration: const InputDecoration(
+                  labelText: 'Ücret',
+                  suffixText: '₺',
+                  border: OutlineInputBorder()),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
+              ],
+              validator: (v) =>
+                  (v != null && v.trim().isNotEmpty && parseMoney(v) == null)
+                      ? 'Geçerli bir tutar yaz'
+                      : null,
+            ),
+          ),
+        ]),
+        gap,
+        TextFormField(
+          controller: _assignee,
+          decoration: const InputDecoration(
+              labelText: 'Sorumlu kişi', border: OutlineInputBorder()),
+          textCapitalization: TextCapitalization.words,
+        ),
+        if (_assignees.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final a in _assignees)
+              ActionChip(label: Text(a), onPressed: () => _assignee.text = a),
+          ]),
+        ],
+        const SizedBox(height: 40),
+      ],
+    ));
+  }
+
+  Widget _revisionsTab() {
+    final theme = Theme.of(context);
+    return _centered(ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(children: [
+          Expanded(
+            child: Text(
+              'Müşterinin istediği değişiklikler burada ayrı ayrı kayıt altına '
+              'alınır.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: () => _editRevision(null),
+            icon: const Icon(Icons.add),
+            label: const Text('Revizyon ekle'),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        if (_revisions.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('Henüz revizyon yok.')),
+          ),
+        for (final r in _revisions)
+          Card(
+            child: ListTile(
+              onTap: () => _editRevision(r),
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primaryContainer,
+                child: Text('R${r.no}',
+                    style: TextStyle(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.bold)),
+              ),
+              title: Text(r.description.isEmpty ? '(açıklama yok)' : r.description),
+              subtitle: Text([
+                fmtDate(r.date),
+                if (r.author.isNotEmpty) r.author,
+              ].join(' · ')),
+              trailing: const Icon(Icons.edit_outlined, size: 18),
+            ),
+          ),
+      ],
+    ));
+  }
+
+  Widget _filesTab() {
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    final images = _files.where((f) => f.isImage).toList();
+    final docs = _files.where((f) => !f.isImage).toList();
+    return _centered(ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          if (mobile)
+            FilledButton.tonalIcon(
+              onPressed: () => _addFiles(() => _pickImage(ImageSource.camera)),
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Fotoğraf çek'),
+            ),
+          if (mobile)
+            FilledButton.tonalIcon(
+              onPressed: () => _addFiles(() => _pickImage(ImageSource.gallery)),
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Galeriden'),
+            ),
+          FilledButton.tonalIcon(
+            onPressed: () => _addFiles(_pickAnyFiles),
+            icon: const Icon(Icons.attach_file),
+            label: const Text('Dosya ekle'),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+          'Eklenen dosyalar buluta yedeklenir ve diğer cihazlara iner '
+          '(dosya başına en fazla 50 MB).',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
+        if (_files.isEmpty) const Center(child: Text('Dosya yok.')),
+        if (images.isNotEmpty)
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final f in images)
+              _Thumb(
+                  file: f,
+                  onTap: () => _openFile(f),
+                  onRemove: () => _removeFile(f)),
+          ]),
+        if (docs.isNotEmpty) const SizedBox(height: 12),
+        for (final f in docs)
+          Card(
+            child: ListTile(
+              onTap: () => _openFile(f),
+              leading: Icon(_iconFor(f.name)),
+              title: Text(f.name, overflow: TextOverflow.ellipsis),
+              subtitle: Text(f.localPath == null
+                  ? 'Bulutta, internet gelince inecek'
+                  : f.remotePath == null
+                      ? 'Henüz yedeklenmedi'
+                      : 'Yedeklendi'),
+              trailing: IconButton(
+                tooltip: 'Sil',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _removeFile(f),
+              ),
+            ),
+          ),
+      ],
+    ));
+  }
+
+  static IconData _iconFor(String name) {
+    final n = name.toLowerCase();
+    if (n.endsWith('.pdf')) return Icons.picture_as_pdf_outlined;
+    if (n.endsWith('.xlsx') || n.endsWith('.xls') || n.endsWith('.csv')) {
+      return Icons.table_chart_outlined;
+    }
+    if (n.endsWith('.doc') || n.endsWith('.docx') || n.endsWith('.txt')) {
+      return Icons.description_outlined;
+    }
+    if (n.endsWith('.dwg') || n.endsWith('.dxf') || n.endsWith('.step') ||
+        n.endsWith('.stp') || n.endsWith('.igs')) {
+      return Icons.architecture_outlined;
+    }
+    return Icons.insert_drive_file_outlined;
+  }
 }
 
-class _DateBox extends StatelessWidget {
-  const _DateBox(
-      {required this.label, required this.value, required this.onTap, this.onClear});
+/// Tarih kutusu: dokununca takvim açılır.
+class DateBox extends StatelessWidget {
+  const DateBox({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onPicked,
+    this.clearable = false,
+  });
 
   final String label;
   final DateTime? value;
-  final VoidCallback onTap;
-  final VoidCallback? onClear;
+  final ValueChanged<DateTime?> onPicked;
+  final bool clearable;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: onTap,
+      onTap: () async {
+        final d = await showDatePicker(
+          context: context,
+          initialDate: value ?? DateTime.now(),
+          firstDate: DateTime(2000),
+          lastDate: DateTime(2100),
+        );
+        if (d != null) onPicked(d);
+      },
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
-          suffixIcon: onClear == null
-              ? const Icon(Icons.calendar_today, size: 18)
-              : IconButton(
+          suffixIcon: clearable && value != null
+              ? IconButton(
                   tooltip: 'Temizle',
                   icon: const Icon(Icons.clear, size: 18),
-                  onPressed: onClear),
+                  onPressed: () => onPicked(null))
+              : const Icon(Icons.calendar_today, size: 18),
         ),
         child: Text(value == null ? 'Seç' : fmtDate(value)),
       ),
@@ -429,33 +691,116 @@ class _DateBox extends StatelessWidget {
   }
 }
 
-class _PhotoThumb extends StatelessWidget {
-  const _PhotoThumb({required this.photo, required this.onRemove});
+class _RevisionDialog extends StatefulWidget {
+  const _RevisionDialog({required this.rev, required this.isNew});
 
-  final JobPhoto photo;
+  final Revision rev;
+  final bool isNew;
+
+  @override
+  State<_RevisionDialog> createState() => _RevisionDialogState();
+}
+
+class _RevisionDialogState extends State<_RevisionDialog> {
+  late final _no = TextEditingController(text: '${widget.rev.no}');
+  late final _desc = TextEditingController(text: widget.rev.description);
+  late DateTime _date = widget.rev.date;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.isNew ? 'Yeni revizyon' : 'Revizyon R${widget.rev.no}'),
+      content: SizedBox(
+        width: 460,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            SizedBox(
+              width: 110,
+              child: TextField(
+                controller: _no,
+                decoration: const InputDecoration(
+                    labelText: 'Rev. no',
+                    prefixText: 'R',
+                    border: OutlineInputBorder()),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DateBox(
+                label: 'Tarih',
+                value: _date,
+                onPicked: (d) => setState(() => _date = d ?? _date),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _desc,
+            autofocus: widget.isNew,
+            decoration: const InputDecoration(
+                labelText: 'Ne değişti?',
+                alignLabelWithHint: true,
+                border: OutlineInputBorder()),
+            maxLines: 5,
+            minLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+          if (widget.rev.author.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Kaydeden: ${widget.rev.author}',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ],
+        ]),
+      ),
+      actions: [
+        if (!widget.isNew)
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'delete'),
+            child: Text('Sil',
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Vazgeç')),
+        FilledButton(
+          onPressed: () {
+            widget.rev
+              ..no = int.tryParse(_no.text) ?? widget.rev.no
+              ..date = _date
+              ..description = _desc.text.trim();
+            Navigator.pop(context, 'save');
+          },
+          child: const Text('Kaydet'),
+        ),
+      ],
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.file, required this.onTap, required this.onRemove});
+
+  final Attachment file;
+  final VoidCallback onTap;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final path = photo.localPath;
+    final path = file.localPath;
     final exists = path != null && File(path).existsSync();
     return Stack(children: [
       InkWell(
-        onTap: exists
-            ? () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => Scaffold(
-                      appBar: AppBar(),
-                      backgroundColor: Colors.black,
-                      body: Center(
-                          child: InteractiveViewer(
-                              child: Image.file(File(path)))),
-                    )))
-            : null,
+        onTap: onTap,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            width: 110,
-            height: 110,
+            width: 120,
+            height: 120,
             color: Colors.black12,
             child: exists
                 ? Image.file(File(path), fit: BoxFit.cover, cacheWidth: 300)

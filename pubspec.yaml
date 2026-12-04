@@ -49,6 +49,7 @@ dependencies:
   file_selector: ^1.1.0
   share_plus: ^13.3.1
   connectivity_plus: ^7.3.2
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
@@ -117,8 +118,8 @@ hooks:
 flutter_launcher_icons:
   image_path: "assets/logo/icon.png"
   android: true
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/logo/icon_foreground.png"
+  adaptive_icon_background: "#FFFFFF" # sonra şeffaf yapılıyor (colors.xml)
+  adaptive_icon_foreground: "assets/logo/icon.png"
   min_sdk_android: 21
   windows:
     generate: true

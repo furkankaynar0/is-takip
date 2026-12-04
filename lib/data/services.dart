@@ -7,17 +7,19 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'local_db.dart';
+import 'repo.dart';
 import 'settings.dart';
 import 'sync_service.dart';
 
 /// Uygulamanın ortak parçaları: yerel veritabanı, ayarlar, bulut bağlantısı.
 class Services extends ChangeNotifier {
-  Services._(this.db, this.settings, this.sync, this.photoDir);
+  Services._(this.db, this.settings, this.sync, this.fileDir) : repo = Repo(db);
 
   final LocalDb db;
   final AppSettings settings;
   final SyncService sync;
-  final String photoDir;
+  final String fileDir;
+  final Repo repo;
 
   bool _cloudReady = false;
   StreamSubscription<AuthState>? _authSub;
@@ -25,12 +27,12 @@ class Services extends ChangeNotifier {
   static Future<Services> init() async {
     final support = await getApplicationSupportDirectory();
     await support.create(recursive: true);
-    final photoDir = p.join(support.path, 'fotograflar');
-    await Directory(photoDir).create(recursive: true);
+    final fileDir = p.join(support.path, 'dosyalar');
+    await Directory(fileDir).create(recursive: true);
     final db = await LocalDb.open(p.join(support.path, 'is_takip.db'));
     final settings = await AppSettings.load();
-    final s = Services._(db, settings, SyncService(db, photoDir: photoDir),
-        photoDir);
+    final s =
+        Services._(db, settings, SyncService(db, fileDir: fileDir), fileDir);
     if (settings.isCloudConfigured) {
       try {
         await s._initSupabase(settings.supabaseUrl, settings.supabaseKey);
@@ -45,6 +47,13 @@ class Services extends ChangeNotifier {
   SupabaseClient? get client => _cloudReady ? Supabase.instance.client : null;
   Session? get session => client?.auth.currentSession;
   String? get userEmail => session?.user.email;
+
+  /// Kayıtlara "kim yaptı" olarak yazılan ad.
+  String get authorName {
+    final e = userEmail;
+    if (e == null) return '';
+    return e.split('@').first;
+  }
 
   /// Bulut kurulu değilse ve kullanıcı "yalnız bu cihaz" demediyse kurulum
   /// ekranı gösterilir.
@@ -88,12 +97,12 @@ class Services extends ChangeNotifier {
     if (key.isEmpty) return 'Anahtar boş olamaz.';
     try {
       await _initSupabase(url, key);
-      await Supabase.instance.client.from('jobs').select('id').limit(1);
+      await Supabase.instance.client.from('records').select('id').limit(1);
     } on PostgrestException catch (e) {
       if (e.code == '42P01' || e.code == 'PGRST205' ||
           e.message.contains('does not exist') ||
           e.message.contains('Could not find')) {
-        return 'Bağlantı kuruldu ama "jobs" tablosu yok. Rehberdeki SQL '
+        return 'Bağlantı kuruldu ama "records" tablosu yok. Rehberdeki SQL '
             'kodunu Supabase\'de çalıştırdığından emin ol.';
       }
       if (e.code == '401' || e.message.contains('Invalid API key')) {

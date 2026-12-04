@@ -1,7 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/job.dart';
+import '../data/models.dart';
+import '../data/repo.dart';
 
 final dateFmt = DateFormat('dd.MM.yyyy', 'tr_TR');
 final moneyFmt = NumberFormat.currency(locale: 'tr_TR', symbol: '₺');
@@ -48,6 +49,32 @@ class StatusChip extends StatelessWidget {
       ),
       child: Text(status,
           style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
+    );
+  }
+}
+
+int compareNoStr(String a, String b) => compareNo(a, b);
+
+/// Cari numarası rozeti.
+class NoBadge extends StatelessWidget {
+  const NoBadge(this.no, {super.key});
+
+  final String no;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(no,
+          style: TextStyle(
+              color: cs.onSecondaryContainer,
+              fontWeight: FontWeight.w700,
+              fontSize: 12)),
     );
   }
 }

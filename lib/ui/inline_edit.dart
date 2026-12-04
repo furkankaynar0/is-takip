@@ -1,12 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/job.dart';
+import '../data/models.dart';
 import 'format.dart';
 
 enum JobField {
-  customerName('Müşteri'),
-  phone('Telefon'),
   description('İş tanımı'),
   receivedAt('Geliş tarihi'),
   dueAt('Teslim tarihi'),
@@ -64,14 +62,10 @@ Future<Job?> editJobField(BuildContext context, Job job, JobField field,
       if (s == null || s == job.status) return null;
       return job..status = s;
 
-    case JobField.customerName:
-    case JobField.phone:
     case JobField.description:
     case JobField.price:
     case JobField.assignee:
       final initial = switch (field) {
-        JobField.customerName => job.customerName,
-        JobField.phone => job.phone,
         JobField.description => job.description,
         JobField.price => job.price == null
             ? ''
@@ -88,10 +82,6 @@ Future<Job?> editJobField(BuildContext context, Job job, JobField field,
       );
       if (text == null || text == initial) return null;
       switch (field) {
-        case JobField.customerName:
-          job.customerName = text.trim();
-        case JobField.phone:
-          job.phone = text.trim();
         case JobField.description:
           job.description = text.trim();
         case JobField.price:
@@ -144,7 +134,6 @@ class _TextEditDialogState extends State<_TextEditDialog> {
             autofocus: true,
             maxLines: multiline ? 5 : 1,
             keyboardType: switch (widget.field) {
-              JobField.phone => TextInputType.phone,
               JobField.price =>
                 const TextInputType.numberWithOptions(decimal: true),
               _ => multiline ? TextInputType.multiline : TextInputType.text,

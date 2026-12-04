@@ -43,16 +43,16 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       - run: flutter build apk --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
-      - run: mv build/app/outputs/flutter-apk/app-release.apk IsTakip-Android.apk
+      - run: mv build/app/outputs/flutter-apk/app-release.apk DMKTakip-Android-eski-telefonlar.apk
       # Modern (64 bit) telefonlar için daha küçük dosya
       - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
-      - run: mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk IsTakip-Android-kucuk.apk
+      - run: mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk DMKTakip-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
           path: |
-            IsTakip-Android.apk
-            IsTakip-Android-kucuk.apk
+            DMKTakip-Android-eski-telefonlar.apk
+            DMKTakip-Android.apk
 
   windows:
     runs-on: windows-latest
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: build/installer/IsTakip-Kurulum.exe
+          path: build/installer/DMKTakip-Kurulum.exe
 
   yayinla:
     needs: [android, windows]
@@ -95,11 +95,11 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: İş Takip 1.0.${{ github.run_number }}
+          name: DMK Takip 1.0.${{ github.run_number }}
           body: |
-            **Android:** IsTakip-Android-kucuk.apk (çoğu telefon) ya da IsTakip-Android.apk (eski telefonlar) dosyasını telefona indirip aç.
-            **Windows:** IsTakip-Kurulum.exe dosyasını indirip çalıştır.
+            **Android:** DMKTakip-Android.apk dosyasını telefona indirip aç. (Çok eski 32 bit telefonlar için: DMKTakip-Android-eski-telefonlar.apk)
+            **Windows:** DMKTakip-Kurulum.exe dosyasını indirip çalıştır.
           files: |
-            IsTakip-Android.apk
-            IsTakip-Android-kucuk.apk
-            IsTakip-Kurulum.exe
+            DMKTakip-Android-eski-telefonlar.apk
+            DMKTakip-Android.apk
+            DMKTakip-Kurulum.exe

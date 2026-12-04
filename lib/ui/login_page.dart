@@ -46,7 +46,7 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   const Center(child: BrandLogo(width: 240)),
                   const SizedBox(height: 8),
-                  Text('İş Takip',
+                  Text('DMK Takip',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineMedium),
                   const SizedBox(height: 24),

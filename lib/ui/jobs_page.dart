@@ -24,7 +24,7 @@ class _JobsPageState extends State<JobsPage> {
   List<Job> _jobs = [];
   bool _loading = true;
   String _search = '';
-  String _statusFilter = _openFilter;
+  String _statusFilter = _allFilter;
   String? _assigneeFilter;
   int _sortColumn = 3; // geliş tarihi
   bool _sortAsc = false;

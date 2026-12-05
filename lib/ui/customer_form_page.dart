@@ -16,13 +16,11 @@ class CustomerFormPage extends StatefulWidget {
     this.customer,
     this.presetNo = '',
     this.presetName = '',
-    this.presetPhone = '',
   });
 
   final Customer? customer;
   final String presetNo;
   final String presetName;
-  final String presetPhone;
 
   @override
   State<CustomerFormPage> createState() => _CustomerFormPageState();
@@ -34,9 +32,6 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
   late final _no = TextEditingController(text: _c.no);
   late final _name = TextEditingController(
     text: _isNew ? widget.presetName : _c.name,
-  );
-  late final _phone = TextEditingController(
-    text: _isNew ? widget.presetPhone : _c.phone,
   );
   late final _address = TextEditingController(text: _c.address);
   late final _notes = TextEditingController(text: _c.notes);
@@ -74,15 +69,12 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
     _c
       ..no = _no.text.trim()
       ..name = _name.text.trim()
-      ..phone = _phone.text.trim()
       ..address = _address.text.trim()
       ..notes = _notes.text.trim();
     await services.db.save(_c.rec);
-    // Bu cariye bağlı işlerde görünen adı/telefonu güncelle.
+    // Bu cariye bağlı işlerde görünen adı güncelle.
     for (final j in await services.repo.jobsOfCustomer(_c.id)) {
-      if (j.customerName != _c.name ||
-          j.phone != _c.phone ||
-          j.customerNo != _c.no) {
+      if (j.customerName != _c.name || j.customerNo != _c.no) {
         j.applyCustomer(_c);
         await services.db.save(j.rec);
       }
@@ -166,12 +158,6 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                       ),
                     ),
                   ],
-                ),
-                gap,
-                TextFormField(
-                  controller: _phone,
-                  decoration: dec('Telefon'),
-                  keyboardType: TextInputType.phone,
                 ),
                 gap,
                 TextFormField(

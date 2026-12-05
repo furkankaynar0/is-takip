@@ -77,7 +77,6 @@ class _MembersPageState extends State<MembersPage> {
     final m = me.copy();
     final name = TextEditingController(text: m.name);
     final role = TextEditingController(text: m.role);
-    final phone = TextEditingController(text: m.phone);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -102,15 +101,6 @@ class _MembersPageState extends State<MembersPage> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Telefon',
-                  border: OutlineInputBorder(),
-                ),
-              ),
             ],
           ),
         ),
@@ -129,8 +119,7 @@ class _MembersPageState extends State<MembersPage> {
     if (ok != true) return;
     m
       ..name = name.text.trim().isEmpty ? m.name : name.text.trim()
-      ..role = role.text.trim()
-      ..phone = phone.text.trim();
+      ..role = role.text.trim();
     await services.saveMe(m);
   }
 
@@ -183,8 +172,6 @@ class _MembersPageState extends State<MembersPage> {
                       subtitle: Text(
                         [
                           if (m.role.isNotEmpty) m.role,
-                          m.email,
-                          if (m.phone.isNotEmpty) m.phone,
                           if (m.lastSeen != null)
                             'Son giriş ${fmtDate(m.lastSeen)}',
                         ].join(' · '),

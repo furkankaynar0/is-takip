@@ -80,7 +80,6 @@ SheetSpec jobsSheet(List<Job> jobs) => SheetSpec(
   const [
     'Cari No',
     'Müşteri',
-    'Telefon',
     'İş tanımı',
     'Geliş tarihi',
     'Teslim tarihi',
@@ -97,7 +96,6 @@ SheetSpec jobsSheet(List<Job> jobs) => SheetSpec(
       [
         j.customerNo,
         j.customerName,
-        j.phone,
         j.description,
         j.receivedAt,
         j.dueAt,
@@ -110,16 +108,16 @@ SheetSpec jobsSheet(List<Job> jobs) => SheetSpec(
         _stamp.format(j.updatedAt),
       ],
   ],
-  widths: const [10, 24, 16, 40, 14, 14, 14, 12, 10, 16, 10, 8, 18],
+  widths: const [10, 24, 40, 14, 14, 14, 12, 10, 16, 10, 8, 18],
 );
 
 SheetSpec customersSheet(List<Customer> list) => SheetSpec(
   'Cariler',
-  const ['Cari No', 'Ad / Ünvan', 'Telefon', 'Adres', 'Notlar'],
+  const ['Cari No', 'Ad / Ünvan', 'Adres', 'Notlar'],
   [
-    for (final c in list) [c.no, c.name, c.phone, c.address, c.notes],
+    for (final c in list) [c.no, c.name, c.address, c.notes],
   ],
-  widths: const [10, 30, 16, 40, 30],
+  widths: const [10, 30, 40, 30],
 );
 
 SheetSpec stockSheet(List<StockItem> list) => SheetSpec(

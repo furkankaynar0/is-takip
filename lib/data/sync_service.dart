@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,7 +15,13 @@ abstract class RemoteStore {
   /// [since] zamanından (sunucu saati) sonra değişen kayıtlar ve bunların en
   /// yeni sunucu zamanı.
   Future<(List<Rec>, DateTime?)> changedSince(DateTime? since);
-  Future<void> upsert(Rec rec);
+
+  /// Kaydı gönderir ve sunucuda SAKLANAN halini döndürür. Sunucu daha yeni bir
+  /// sürümü olduğu için göndereni reddettiyse dönen kaydın zamanı farklıdır.
+  Future<Rec?> upsert(Rec rec);
+
+  /// Sunucunun şimdiki saati (saat farkını ölçmek için); bilinmiyorsa null.
+  Future<DateTime?> currentTime();
   Future<void> uploadFile(String remotePath, Uint8List bytes);
   Future<Uint8List> downloadFile(String remotePath);
   Future<void> deleteRecords(List<String> ids);
@@ -22,9 +29,11 @@ abstract class RemoteStore {
 }
 
 class SupabaseRemoteStore implements RemoteStore {
-  SupabaseRemoteStore(this.client);
+  SupabaseRemoteStore(this.client, {required this.url, required this.key});
 
   final SupabaseClient client;
+  final String url;
+  final String key;
   static const bucket = 'files';
 
   @override
@@ -53,8 +62,32 @@ class SupabaseRemoteStore implements RemoteStore {
   }
 
   @override
-  Future<void> upsert(Rec rec) async {
-    await client.from('records').upsert(rec.toRemote());
+  Future<Rec?> upsert(Rec rec) async {
+    final rows = await client.from('records').upsert(rec.toRemote()).select();
+    if (rows.isEmpty) return null;
+    return Rec.fromRemote(rows.first);
+  }
+
+  @override
+  Future<DateTime?> currentTime() async {
+    try {
+      final base = Uri.parse(url);
+      final t0 = DateTime.now();
+      final res = await http
+          .get(base.replace(path: '/'), headers: {'apikey': key})
+          .timeout(const Duration(seconds: 10));
+      final t1 = DateTime.now();
+      final date = res.headers['date'];
+      if (date == null) return null;
+      // Date başlığı saniye hassasiyetinde; gecikmenin yarısını ve yarım
+      // saniyeyi ekleyerek şimdiki sunucu zamanını kestir.
+      final server = HttpDate.parse(date);
+      return server.add(
+        const Duration(milliseconds: 500) + t1.difference(t0) ~/ 2,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -111,11 +144,11 @@ class SyncService extends ChangeNotifier {
   /// kayıtların kaçmamasını sağlar. Birleştirme tekrarlara karşı güvenli.
   static const _overlap = Duration(minutes: 2);
 
-  Duration _interval = const Duration(seconds: 60);
+  Duration _interval = const Duration(seconds: 10);
 
   /// Mesajlar ekranı açıkken daha sık eşitler.
   void setFastMode(bool fast) {
-    final want = Duration(seconds: fast ? 5 : 60);
+    final want = Duration(seconds: fast ? 3 : 10);
     if (want == _interval) return;
     _interval = want;
     if (_remote != null) {
@@ -201,6 +234,16 @@ class SyncService extends ChangeNotifier {
 
   /// Tek bir eşitleme turu. Testler doğrudan çağırır.
   Future<void> runOnce(RemoteStore remote) async {
+    // 0) Saat farkını ölç: kayıtlar sunucu saatine göre damgalansın.
+    final serverNow = await remote.currentTime();
+    if (serverNow != null) {
+      final offset = serverNow.difference(DateTime.now());
+      // Birkaç saniyelik farkı yok say (ölçüm payı); gerçek fark varsa uygula.
+      db.clockOffset = offset.abs() < const Duration(seconds: 3)
+          ? Duration.zero
+          : offset;
+    }
+
     // 1) Sunucudaki yenilikleri al.
     final lastPullText = await db.getMeta('last_pull');
     final since = lastPullText == null
@@ -237,8 +280,7 @@ class SyncService extends ChangeNotifier {
         await db.updateFile(f);
       }
       await db.refreshFileList(rec);
-      await remote.upsert(rec);
-      await db.markClean(rec);
+      await _push(remote, rec);
     }
 
     // 3) Çöp kutusundan kalıcı silinenleri buluttan da sil.
@@ -259,8 +301,7 @@ class SyncService extends ChangeNotifier {
     }
     // Süresi dolup bu turda silinen kayıtların değişen dosya listelerini gönder.
     for (final rec in await db.dirtyRecords()) {
-      await remote.upsert(rec);
-      await db.markClean(rec);
+      await _push(remote, rec);
     }
 
     // 4) Başka cihazlardan gelen dosyaları indir.
@@ -281,6 +322,32 @@ class SyncService extends ChangeNotifier {
     }
     db.changed();
   }
+
+  /// Kaydı gönderir. Sunucu daha yeni bir sürümü olduğu için reddederse:
+  /// - sunucudaki zaman gelecekte kalmışsa (başka cihazın saati yanlışmış) bizim
+  ///   değişikliğimiz gerçekte sonradır; zamanı ilerletip yeniden göndeririz,
+  /// - değilse gerçekten daha yeni bir değişiklik var; onu kabul ederiz.
+  Future<void> _push(RemoteStore remote, Rec rec) async {
+    var stored = await remote.upsert(rec);
+    if (stored != null && _rejected(rec, stored)) {
+      if (stored.updatedAt.isAfter(db.now().add(const Duration(seconds: 5)))) {
+        await db.restamp(
+          rec,
+          stored.updatedAt.add(const Duration(milliseconds: 1)),
+        );
+        stored = await remote.upsert(rec);
+      }
+      if (stored != null && _rejected(rec, stored)) {
+        await db.mergeRemote(stored..dirty = false);
+        return;
+      }
+    }
+    await db.markClean(rec);
+  }
+
+  static bool _rejected(Rec sent, Rec stored) =>
+      stored.updatedAt.difference(sent.updatedAt).abs() >
+      const Duration(milliseconds: 2);
 
   @override
   void dispose() {

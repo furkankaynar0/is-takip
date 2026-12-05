@@ -42,13 +42,22 @@ class FakeRemote implements RemoteStore {
 
   Map<String, dynamic> _json(Rec r) => Map<String, dynamic>.from(r.toRemote());
 
+  /// Sunucu saatinin cihaz saatinden farkı (saat kayması denemesi için).
+  Duration skew = Duration.zero;
+
   @override
-  Future<void> upsert(Rec rec) async {
+  Future<DateTime?> currentTime() async => DateTime.now().add(skew);
+
+  @override
+  Future<Rec?> upsert(Rec rec) async {
     final old = rows[rec.id];
-    if (old != null && rec.updatedAt.isBefore(old.updatedAt)) return;
+    if (old != null && rec.updatedAt.isBefore(old.updatedAt)) {
+      return Rec.fromRemote(_json(old)); // tetikleyici eskiyi saklar
+    }
     rows[rec.id] = Rec.fromRemote(_json(rec.copy()));
     _clock = _clock.add(const Duration(minutes: 10));
     serverTime[rec.id] = _clock;
+    return Rec.fromRemote(_json(rows[rec.id]!));
   }
 
   @override
@@ -350,7 +359,7 @@ void main() {
     await phone.save(
       (Customer.create('1001')
             ..name = 'Ali Usta'
-            ..phone = '0555')
+            ..address = 'Ankara')
           .rec,
     );
     await phone.save((Customer.create('1002')..name = 'Veli Kalıp').rec);
@@ -360,7 +369,7 @@ void main() {
     final r2 = await importCustomersXlsx(pc, pcRepo, bytes);
     expect(r2.added, 0);
     expect(r2.updated, 2);
-    expect((await pcRepo.customerByNo('1001'))!.phone, '0555');
+    expect((await pcRepo.customerByNo('1001'))!.address, 'Ankara');
   });
 
   test('iş ve cari çıktısı PDF, Excel ve Word olarak oluşur', () async {
@@ -435,4 +444,58 @@ void main() {
       expect(File(f.localPath!).readAsBytesSync(), text);
     },
   );
+
+  test('silme ve düzeltme iki cihaza yansır, saati yanlış cihaz kaybettirmez', () async {
+    final remote = FakeRemote();
+    final (phone, phoneSync, phoneRepo) = await device('phone');
+    final (pc, pcSync, pcRepo) = await device('pc');
+    final job = newJob('Ali')..description = 'ilk';
+    await phone.save(job.rec);
+    await phoneSync.runOnce(remote);
+    await pcSync.runOnce(remote);
+
+    // PC düzeltir -> telefona gelir
+    final e = Job((await pc.get(job.id))!)..description = 'pc düzeltti';
+    await pc.save(e.rec);
+    await pcSync.runOnce(remote);
+    await phoneSync.runOnce(remote);
+    expect((await phoneRepo.jobs()).single.description, 'pc düzeltti');
+
+    // Telefon düzeltir -> PC'ye gelir (hemen arkasından)
+    final e2 = Job((await phone.get(job.id))!)
+      ..description = 'telefon düzeltti';
+    await phone.save(e2.rec);
+    await phoneSync.runOnce(remote);
+    await pcSync.runOnce(remote);
+    expect((await pcRepo.jobs()).single.description, 'telefon düzeltti');
+
+    // PC'nin saati 10 dk GERİ: sunucu 10 dk ileriyi söylüyor -> ölçülür
+    remote.skew = const Duration(minutes: 10);
+    final e3 = Job((await pc.get(job.id))!)..description = 'pc geri saatli';
+    await pc.save(e3.rec);
+    await pcSync.runOnce(remote);
+    expect(pc.clockOffset.inMinutes, closeTo(10, 1));
+    await phoneSync.runOnce(remote);
+    expect((await phoneRepo.jobs()).single.description, 'pc geri saatli');
+
+    // Sunucuda yanlış (ileri) damgalı kayıt var: bizim sonraki düzeltme kazanır
+    remote.skew = Duration.zero;
+    final bogus = remote.rows[job.id]!.copy()
+      ..updatedAt = DateTime.now().add(const Duration(hours: 3));
+    await remote.upsert(bogus);
+    await phoneSync.runOnce(remote); // yanlış damgalı sürüm telefona iner
+    final e4 = Job((await phone.get(job.id))!)..description = 'telefon sonra';
+    await phone.save(e4.rec);
+    await phoneSync.runOnce(remote);
+    expect(Job(remote.rows[job.id]!).description, 'telefon sonra');
+    await pcSync.runOnce(remote);
+    expect((await pcRepo.jobs()).single.description, 'telefon sonra');
+
+    // Silme yansır
+    await phone.delete((await phone.get(job.id))!);
+    await phoneSync.runOnce(remote);
+    await pcSync.runOnce(remote);
+    expect(await pcRepo.jobs(), isEmpty);
+    expect((await pc.trashed()).single.id, job.id);
+  });
 }

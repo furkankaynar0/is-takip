@@ -163,8 +163,6 @@ class SettingsMenu extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
-        if (email != null)
-          PopupMenuItem(enabled: false, child: Text('Giriş: $email')),
         const PopupMenuItem(
           value: 'trash',
           child: ListTile(

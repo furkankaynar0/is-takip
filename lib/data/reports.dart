@@ -74,7 +74,6 @@ Report jobReport(Job j, List<Revision> revisions, List<Attachment> files) {
       InfoSection('Müşteri', [
         ('Cari No', j.customerNo),
         ('Müşteri', j.customerName),
-        ('Telefon', j.phone),
       ]),
       InfoSection('İş bilgileri', [
         ('İş tanımı', j.description),
@@ -133,7 +132,6 @@ Report customerReport(Customer c, List<Job> jobs) {
     InfoSection('Cari', [
       ('Cari No', c.no),
       ('Ad / Ünvan', c.name),
-      ('Telefon', c.phone),
       ('Adres', c.address),
     ]),
     TableSection(

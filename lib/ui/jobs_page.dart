@@ -26,7 +26,7 @@ class _JobsPageState extends State<JobsPage> {
   String _search = '';
   String _statusFilter = _openFilter;
   String? _assigneeFilter;
-  int _sortColumn = 4; // geliş tarihi
+  int _sortColumn = 3; // geliş tarihi
   bool _sortAsc = false;
 
   @override
@@ -78,7 +78,6 @@ class _JobsPageState extends State<JobsPage> {
       if (q.isEmpty) return true;
       return j.customerNo.toLowerCase() == q ||
           j.customerName.toLowerCase().contains(q) ||
-          j.phone.toLowerCase().contains(q) ||
           j.description.toLowerCase().contains(q) ||
           j.assignee.toLowerCase().contains(q);
     }).toList();
@@ -86,18 +85,17 @@ class _JobsPageState extends State<JobsPage> {
     int cmp(Job a, Job b) => switch (_sortColumn) {
       0 => compareNoStr(a.customerNo, b.customerNo),
       1 => a.customerName.toLowerCase().compareTo(b.customerName.toLowerCase()),
-      2 => a.phone.compareTo(b.phone),
-      3 => a.description.toLowerCase().compareTo(b.description.toLowerCase()),
-      4 => a.receivedAt.compareTo(b.receivedAt),
-      5 => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
-      6 =>
+      2 => a.description.toLowerCase().compareTo(b.description.toLowerCase()),
+      3 => a.receivedAt.compareTo(b.receivedAt),
+      4 => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
+      5 =>
         JobStatus.all
             .indexOf(a.status)
             .compareTo(JobStatus.all.indexOf(b.status)),
-      7 => (a.totalQty ?? 0).compareTo(b.totalQty ?? 0),
-      8 => (a.price ?? 0).compareTo(b.price ?? 0),
-      9 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
-      10 => a.revisionCount.compareTo(b.revisionCount),
+      6 => (a.totalQty ?? 0).compareTo(b.totalQty ?? 0),
+      7 => (a.price ?? 0).compareTo(b.price ?? 0),
+      8 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
+      9 => a.revisionCount.compareTo(b.revisionCount),
       _ => a.fileCount.compareTo(b.fileCount),
     };
     list.sort((a, b) => _sortAsc ? cmp(a, b) : cmp(b, a));
@@ -169,7 +167,7 @@ class _JobsPageState extends State<JobsPage> {
   Widget _filterBar(bool wide) {
     final assignees = _assignees;
     final search = SearchField(
-      hint: 'Cari no, müşteri, telefon, iş veya sorumlu ara',
+      hint: 'Cari no, müşteri, iş veya sorumlu ara',
       onChanged: (v) => setState(() => _search = v),
     );
     final status = DropdownButton<String>(
@@ -338,7 +336,6 @@ class _JobsPageState extends State<JobsPage> {
         columns: [
           col('Cari No'),
           col('Müşteri'),
-          col('Telefon'),
           col('İş tanımı'),
           col('Geliş'),
           col('Teslim'),
@@ -356,7 +353,6 @@ class _JobsPageState extends State<JobsPage> {
               cells: [
                 cell(j, null, Text(j.customerNo)),
                 cell(j, null, Text(j.customerName)),
-                cell(j, null, Text(j.phone)),
                 cell(
                   j,
                   JobField.description,

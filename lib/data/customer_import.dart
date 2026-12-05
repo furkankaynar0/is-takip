@@ -58,7 +58,6 @@ Future<ImportResult> importCustomersXlsx(
 
   final cNo = col(['carino', 'cari', 'no', 'carikodu', 'kod']);
   final cName = col(['adunvan', 'ad', 'unvan', 'musteri', 'adsoyad', 'firma']);
-  final cPhone = col(['telefon', 'tel', 'gsm', 'cep']);
   final cAddr = col(['adres']);
   final cNotes = col(['notlar', 'not', 'aciklama']);
   if (cName < 0) {
@@ -83,7 +82,6 @@ Future<ImportResult> importCustomersXlsx(
     final c =
         existing?.copy() ?? Customer.create(no.isEmpty ? '${next++}' : no);
     c.name = name;
-    if (at(cPhone).isNotEmpty) c.phone = at(cPhone);
     if (at(cAddr).isNotEmpty) c.address = at(cAddr);
     if (at(cNotes).isNotEmpty) c.notes = at(cNotes);
     await db.save(c.rec);

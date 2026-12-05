@@ -63,8 +63,7 @@ class _CustomersPageState extends State<CustomersPage> {
       if (normalizeNo(c.no) == normalizeNo(q)) {
         exact.add(c);
       } else if (c.no.toLowerCase().startsWith(q) ||
-          c.name.toLowerCase().contains(q) ||
-          c.phone.contains(q)) {
+          c.name.toLowerCase().contains(q)) {
         rest.add(c);
       }
     }
@@ -172,8 +171,7 @@ class _CustomersPageState extends State<CustomersPage> {
                   child: TextField(
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search),
-                      hintText:
-                          'Cari no yaz (Enter ile aç), ad, telefon, vergi no',
+                      hintText: 'Cari no yaz (Enter ile aç) ya da ad ara',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
@@ -211,7 +209,6 @@ class _CustomersPageState extends State<CustomersPage> {
                       columns: const [
                         DataColumn(label: Text('Cari No')),
                         DataColumn(label: Text('Ad / Ünvan')),
-                        DataColumn(label: Text('Telefon')),
                         DataColumn(label: Text('Adres')),
                         DataColumn(label: Text('İş'), numeric: true),
                       ],
@@ -222,7 +219,6 @@ class _CustomersPageState extends State<CustomersPage> {
                             cells: [
                               DataCell(NoBadge(c.no)),
                               DataCell(Text(c.name)),
-                              DataCell(Text(c.phone)),
                               DataCell(
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(
@@ -250,12 +246,7 @@ class _CustomersPageState extends State<CustomersPage> {
                       return ListTile(
                         leading: NoBadge(c.no),
                         title: Text(c.name),
-                        subtitle: Text(
-                          [
-                            if (c.phone.isNotEmpty) c.phone,
-                            '${_jobCounts[c.id] ?? 0} iş',
-                          ].join(' · '),
-                        ),
+                        subtitle: Text('${_jobCounts[c.id] ?? 0} iş'),
                         onTap: () => _open(c),
                       );
                     },

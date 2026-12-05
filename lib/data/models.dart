@@ -62,7 +62,7 @@ class PriceItem {
 }
 
 /// İş kaydı. Müşteri bilgisi cari kaydından gelir; cari henüz yokken ya da
-/// silinse bile görünmesi için adı ve telefonu işin içinde de saklanır.
+/// silinse bile görünmesi için adı işin içinde de saklanır.
 class Job extends Model {
   Job(super.rec);
 
@@ -142,7 +142,6 @@ class Job extends Model {
     customerId = c.id;
     customerNo = c.no;
     customerName = c.name;
-    phone = c.phone;
   }
 
   bool get isOverdue =>

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../main.dart';
 import 'customers_page.dart';
 import 'jobs_page.dart';
 import 'team_pages.dart';
@@ -13,8 +14,27 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Uygulama arka plandan dönünce hemen eşitle (arka planda zamanlayıcılar
+  /// durabiliyor; diğer cihazdaki değişiklikler hemen gelsin).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) services.sync.syncNow();
+  }
 
   static const _pages = [JobsPage(), CustomersPage(), MembersPage()];
   static const _items = [

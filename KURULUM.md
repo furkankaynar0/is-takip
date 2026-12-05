@@ -72,10 +72,10 @@ Uygulamada üç sayfa var: **İşler**, **Cariler** ve **Üyeler** (bilgisayarda
 - Cari kartındaki **yazıcı simgesi** o carinin tüm işlerinin dökümünü **PDF, Excel ya da Word** olarak verir.
 - Cariler sayfasındaki **⇅ simgesi**:
   - **Carileri yedekle (Excel):** tüm carileri bir `.xlsx` dosyasına kaydeder.
-  - **Excel'den içe aktar:** böyle bir dosyayı (ya da kendi listeni) geri yükler. İlk satır başlık olmalı: **Cari No**, **Ad / Ünvan**, isteğe bağlı Telefon, Adres, Not. Aynı numaralı cari varsa güncellenir, yoksa eklenir.
+  - **Excel'den içe aktar:** böyle bir dosyayı (ya da kendi listeni) geri yükler. İlk satır başlık olmalı: **Cari No**, **Ad / Ünvan**, isteğe bağlı Adres, Not. Aynı numaralı cari varsa güncellenir, yoksa eklenir.
 
 ### İşler
-- **+ Yeni iş** → **Cari No** kutusuna numarayı yaz: müşteri adı ve telefonu kendiliğinden gelir. Numarayı bilmiyorsan **Cari seç**, cari yoksa **Yeni cari**.
+- **+ Yeni iş** → **Cari No** kutusuna numarayı yaz: müşteri adı kendiliğinden gelir. Numarayı bilmiyorsan **Cari seç**, cari yoksa **Yeni cari**.
 - Her işin üç sekmesi var:
   - **Bilgiler:** iş tanımı, ücret kalemleri, tarihler, durum, sorumlu.
     - **Ücret** kutusunda önce para birimini seç (**TL**, **Dolar**, **Euro**). Her kalem için ad, **adet** ve **birim ücret** yaz; satır tutarı ve en alttaki **TOPLAM** kendiliğinden hesaplanır. **Kalem ekle** ile yeni satır açılır.
@@ -88,7 +88,7 @@ Uygulamada üç sayfa var: **İşler**, **Cariler** ve **Üyeler** (bilgisayarda
 - İş ekranındaki **yazıcı simgesi** o işin çıktısını (bilgiler, revizyonlar, dosya listesi) **PDF, Excel ya da Word** olarak verir.
 
 ### Üyeler
-- Uygulamaya giriş yapmış herkes listelenir (ad, görev, telefon, son giriş). Kendi satırındaki kalemle adını, görevini ve telefonunu düzenle; revizyonlarda bu ad görünür.
+- Uygulamaya giriş yapmış herkes listelenir (ad, görev, son giriş). Kendi satırındaki kalemle adını ve görevini düzenle; revizyonlarda bu ad görünür.
 - Yeni üye eklemek için 2. bölümdeki gibi Supabase'de kullanıcı aç. Kişi ilk girişinde listeye düşer.
 - Bulut bağlantısı ister; "Sadece bu cihaz" modunda kapalıdır.
 
@@ -117,7 +117,7 @@ Sağ üstteki **⋮ → Tema** ile **Açık** (kahve tonları), **Koyu** (siyah)
 | ⚠️ | Hata. Simgeye dokununca açıklamasını gösterir |
 | ☁️✗ | Bulut kapalı, sadece bu cihaz |
 
-Simgeye dokunmak hemen eşitlemeyi başlatır. Normalde uygulama her dakika ve her değişiklikten sonra kendiliğinden eşitler. Aynı iş iki cihazda değiştirilirse **en son yapılan değişiklik** geçerli olur.
+Simgeye dokunmak hemen eşitlemeyi başlatır. Normalde uygulama her 10 saniyede, her değişiklikten sonra ve arka plandan dönünce kendiliğinden eşitler. Bir cihazda yapılan ekleme, düzeltme ve silme diğer cihaza birkaç saniyede yansır. Aynı iş iki cihazda değiştirilirse **en son yapılan değişiklik** geçerli olur.
 
 ---
 

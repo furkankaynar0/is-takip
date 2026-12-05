@@ -149,8 +149,16 @@ class LocalDb extends ChangeNotifier {
 
   /// Kullanıcının yaptığı bir değişikliği kaydeder ve gönderilmek üzere
   /// işaretler.
+  /// Cihaz saatinin sunucu saatinden farkı (eşitlemede ölçülür). Aksi halde
+  /// saati geri ya da ileri olan cihazın değişiklikleri sunucuda
+  /// "eski" sayılıp sessizce reddedilebilir.
+  Duration clockOffset = Duration.zero;
+
+  /// Sunucu saatine göre düzeltilmiş şimdiki zaman.
+  DateTime now() => DateTime.now().add(clockOffset);
+
   Future<void> save(Rec rec) async {
-    rec.updatedAt = DateTime.now();
+    rec.updatedAt = now();
     rec.dirty = true;
     await _applyFileLists(rec);
     await _db.insert(
@@ -183,14 +191,40 @@ class LocalDb extends ChangeNotifier {
   }
 
   /// Buluttan gelen bir kaydı yerelle birleştirir: son değiştirilen kazanır.
+  /// Gönderim sırasında sunucu reddettiğinde kaydın zamanını değiştirmeden
+  /// yeniden yazar (dirty kalır).
+  Future<void> restamp(Rec rec, DateTime t) async {
+    rec.updatedAt = t;
+    rec.dirty = true;
+    await _db.update(
+      'records',
+      {'updated_at': t.toUtc().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [rec.id],
+    );
+  }
+
   Future<void> mergeRemote(Rec remote) async {
     // Bu cihazda kalıcı silinmiş, buluttan silinmeyi bekliyor: geri getirme.
     if ((await pendingRecordDeletes()).contains(remote.id)) return;
     final local = await get(remote.id);
+    // Aynı sürüm zaten bu cihazda: bir şey yapma (ekran gereksiz yenilenmesin).
     if (local != null &&
-        local.dirty &&
-        !local.updatedAt.isBefore(remote.updatedAt)) {
-      return; // yerel değişiklik daha yeni, o gönderilecek
+        !local.dirty &&
+        local.deleted == remote.deleted &&
+        local.updatedAt.difference(remote.updatedAt).abs() <
+            const Duration(milliseconds: 2)) {
+      return;
+    }
+    if (local != null && local.dirty) {
+      // Yerel değişiklik daha yeniyse ya da sunucudaki zaman gelecekte kalmışsa
+      // (başka cihazın saati yanlış), yerel değişiklik gönderilecek.
+      final remoteInFuture = remote.updatedAt.isAfter(
+        now().add(const Duration(seconds: 5)),
+      );
+      if (remoteInFuture || !local.updatedAt.isBefore(remote.updatedAt)) {
+        return;
+      }
     }
 
     await _db.transaction((txn) async {
@@ -329,7 +363,7 @@ class LocalDb extends ChangeNotifier {
 
   /// 30 günden eski çöpleri kalıcı siler.
   Future<int> purgeExpired({Duration keep = const Duration(days: 30)}) async {
-    final limit = DateTime.now().subtract(keep);
+    final limit = now().subtract(keep);
     var n = 0;
     for (final r in await trashed()) {
       if (r.updatedAt.isBefore(limit)) {

@@ -38,7 +38,6 @@ class _JobFormPageState extends State<JobFormPage> {
 
   late final _customerNo = TextEditingController(text: _job.customerNo);
   late final _customer = TextEditingController(text: _job.customerName);
-  late final _phone = TextEditingController(text: _job.phone);
   late final _desc = TextEditingController(text: _job.description);
   late String _currency = _job.currency;
   late final List<_ItemRow> _items = [
@@ -76,7 +75,7 @@ class _JobFormPageState extends State<JobFormPage> {
               ..sort();
       });
     });
-    for (final c in [_customer, _phone, _desc, _assignee]) {
+    for (final c in [_customer, _desc, _assignee]) {
       c.addListener(() => _changed = true);
     }
   }
@@ -109,7 +108,6 @@ class _JobFormPageState extends State<JobFormPage> {
     _linked = c;
     _customerNo.text = c.no;
     _customer.text = c.name;
-    _phone.text = c.phone;
     _noMessage = null;
     _changed = true;
   }
@@ -157,7 +155,6 @@ class _JobFormPageState extends State<JobFormPage> {
         builder: (_) => CustomerFormPage(
           presetNo: _customerNo.text.trim(),
           presetName: _customer.text.trim(),
-          presetPhone: _phone.text.trim(),
         ),
       ),
     );
@@ -170,7 +167,6 @@ class _JobFormPageState extends State<JobFormPage> {
     _job
       ..customerNo = _customerNo.text.trim()
       ..customerName = _customer.text.trim()
-      ..phone = _phone.text.trim()
       ..customerId = _linked?.id ?? ''
       ..description = _desc.text.trim()
       ..currency = _currency
@@ -439,23 +435,6 @@ class _JobFormPageState extends State<JobFormPage> {
             textCapitalization: TextCapitalization.words,
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Müşteri adı gerekli' : null,
-          ),
-          gap,
-          TextFormField(
-            controller: _phone,
-            decoration: InputDecoration(
-              labelText: 'Telefon',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                tooltip: 'Kopyala',
-                icon: const Icon(Icons.copy, size: 18),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: _phone.text));
-                  showSnack(context, 'Telefon kopyalandı');
-                },
-              ),
-            ),
-            keyboardType: TextInputType.phone,
           ),
           gap,
           TextFormField(

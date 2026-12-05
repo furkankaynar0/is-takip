@@ -124,7 +124,14 @@ class Services extends ChangeNotifier {
       if (me == null || me!.id != c.auth.currentSession!.user.id) {
         _ensureMember();
       }
-      if (sync.state == SyncState.off) sync.start(SupabaseRemoteStore(c));
+      if (sync.state == SyncState.off)
+        sync.start(
+          SupabaseRemoteStore(
+            c,
+            url: settings.supabaseUrl,
+            key: settings.supabaseKey,
+          ),
+        );
     } else {
       sync.stop();
     }

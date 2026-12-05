@@ -33,8 +33,7 @@ class _PickerDialogState extends State<_PickerDialog> {
       if (q.isEmpty) return true;
       return normalizeNo(c.no) == normalizeNo(q) ||
           c.no.toLowerCase().startsWith(q) ||
-          c.name.toLowerCase().contains(q) ||
-          c.phone.contains(q);
+          c.name.toLowerCase().contains(q);
     }).toList();
     return AlertDialog(
       title: const Text('Cari seç'),
@@ -47,7 +46,7 @@ class _PickerDialogState extends State<_PickerDialog> {
               autofocus: true,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Cari no, ad veya telefon',
+                hintText: 'Cari no veya ad',
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
@@ -67,7 +66,6 @@ class _PickerDialogState extends State<_PickerDialog> {
                         return ListTile(
                           leading: NoBadge(c.no),
                           title: Text(c.name),
-                          subtitle: c.phone.isEmpty ? null : Text(c.phone),
                           onTap: () => Navigator.pop(context, c),
                         );
                       },

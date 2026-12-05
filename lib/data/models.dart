@@ -19,10 +19,18 @@ class JobStatus {
   static const inProgress = 'Yapılıyor';
   static const done = 'Tamamlandı';
   static const delivered = 'Teslim edildi';
+  static const processed = 'İşlendi';
   static const cancelled = 'İptal';
 
-  static const all = [waiting, inProgress, done, delivered, cancelled];
-  static const closed = [done, delivered, cancelled];
+  static const all = [
+    waiting,
+    inProgress,
+    done,
+    delivered,
+    processed,
+    cancelled,
+  ];
+  static const closed = [done, delivered, processed, cancelled];
 }
 
 /// Para birimleri.
@@ -59,6 +67,22 @@ class PriceItem {
     qty: (m['qty'] as num?)?.toDouble(),
     unit: (m['unit'] as num?)?.toDouble(),
   );
+}
+
+/// İşten alınan bir ödeme.
+class Payment {
+  Payment({this.note = '', this.amount});
+
+  String note;
+  double? amount;
+
+  bool get isEmpty => amount == null;
+
+  Map<String, dynamic> toMap() => {'note': note, 'amount': amount};
+  factory Payment.fromMap(Map m) => Payment(
+        note: (m['note'] ?? '') as String,
+        amount: (m['amount'] as num?)?.toDouble(),
+      );
 }
 
 /// İş kaydı. Müşteri bilgisi cari kaydından gelir; cari henüz yokken ya da
@@ -131,6 +155,32 @@ class Job extends Model {
 
   String get assignee => rec.s('assignee');
   set assignee(String v) => rec.data['assignee'] = v;
+
+  /// Öncelikli iş (listede kırmızı etiket).
+  bool get priority => rec.data['priority'] == true;
+  set priority(bool v) => rec.data['priority'] = v;
+
+  /// İşi ilk kaydeden kişinin adı (Ayarlar'daki isim).
+  String get createdBy => rec.s('created_by');
+  set createdBy(String v) => rec.data['created_by'] = v;
+
+  /// İşten alınan paralar (kapora, ödeme...). Toplamdan düşülür.
+  List<Payment> get payments {
+    final raw = rec.data['payments'];
+    if (raw is! List) return [];
+    return [for (final e in raw) Payment.fromMap(Map.from(e as Map))];
+  }
+
+  set payments(List<Payment> list) {
+    final kept = list.where((e) => !e.isEmpty).toList();
+    rec.data['payments'] = [for (final e in kept) e.toMap()];
+  }
+
+  /// Alınan paraların toplamı.
+  double get paid => payments.fold<double>(0, (s, e) => s + (e.amount ?? 0));
+
+  /// Kalan tutar (toplam eksi alınan). Ücret yoksa null.
+  double? get balance => price == null ? null : price! - paid;
 
   /// Cihazdaki dosya sayısı (listede göstermek için).
   int fileCount = 0;

@@ -46,6 +46,10 @@ class AppSettings {
     await _prefs.setString('last_read', t.toIso8601String());
   }
 
+  /// Bu cihazı kullanan kişinin adı: yeni işlerde "kaydeden" olarak yazılır.
+  String get userName => _prefs.getString('user_name') ?? '';
+  Future<void> setUserName(String v) => _prefs.setString('user_name', v.trim());
+
   Future<void> saveCloud(String url, String key) async {
     await _prefs.setString('supabase_url', url.trim());
     await _prefs.setString('supabase_key', key.trim());

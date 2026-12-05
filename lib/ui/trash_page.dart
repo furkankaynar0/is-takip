@@ -67,7 +67,7 @@ class _TrashPageState extends State<TrashPage> {
           Icons.history_edu_outlined,
         ),
         Tables.messages => (
-          'Mesaj',
+          'Mesaj (eski)',
           '${Message(r).authorName}: ${Message(r).text}',
           Icons.chat_bubble_outline,
         ),

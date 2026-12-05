@@ -415,6 +415,25 @@ void main() {
     expect(old.currency, 'TRY');
   });
 
+  test('alınan para toplamdan düşer, işlendi durumu ve öncelik saklanır', () {
+    final j = newJob('p')
+      ..items = [PriceItem(qty: 2, unit: 500)]
+      ..payments = [
+        Payment(note: 'peşinat', amount: 300),
+        Payment(amount: 200.5),
+        Payment(),
+      ]
+      ..priority = true
+      ..status = JobStatus.processed;
+    expect(j.price, 1000);
+    expect(j.payments, hasLength(2));
+    expect(j.paid, 500.5);
+    expect(j.balance, 499.5);
+    expect(j.priority, isTrue);
+    expect(j.status, 'İşlendi');
+    expect(newJob('q').balance, isNull);
+  });
+
   test(
     'büyük, sıkışabilen dosya .gz olarak yüklenir ve açılarak iner',
     () async {

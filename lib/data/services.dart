@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'local_db.dart';
-import 'models.dart';
 import 'repo.dart';
 import 'settings.dart';
 import 'sync_service.dart';
@@ -59,41 +58,14 @@ class Services extends ChangeNotifier {
 
   String? get userId => session?.user.id;
 
-  /// Giriş yapan kişinin üye kaydı.
-  Member? me;
-
-  /// Kayıtlara "kim yaptı" olarak yazılan ad.
+  /// Kayıtlara "kim yaptı" olarak yazılan ad: Ayarlar'daki isim, yoksa
+  /// giriş e-postasının baş kısmı.
   String get authorName {
-    if (me != null && me!.name.isNotEmpty) return me!.name;
+    final n = settings.userName;
+    if (n.isNotEmpty) return n;
     final e = userEmail;
     if (e == null) return '';
     return e.split('@').first;
-  }
-
-  /// Giriş yapınca üye kaydını oluşturur ya da son görülme zamanını yazar.
-  Future<void> _ensureMember() async {
-    final id = userId, email = userEmail;
-    if (id == null || email == null) return;
-    final rec = await db.get(id);
-    final m = rec == null || rec.deleted
-        ? Member.create(id, email)
-        : Member(rec);
-    m.rec.deleted = false;
-    final last = m.lastSeen;
-    if (rec == null ||
-        last == null ||
-        DateTime.now().difference(last) > const Duration(hours: 1)) {
-      m.lastSeen = DateTime.now();
-      await db.save(m.rec);
-    }
-    me = m;
-    notifyListeners();
-  }
-
-  Future<void> saveMe(Member m) async {
-    await db.save(m.rec);
-    me = m;
-    notifyListeners();
   }
 
   /// Bulut kurulu değilse ve kullanıcı "yalnız bu cihaz" demediyse kurulum
@@ -121,9 +93,6 @@ class Services extends ChangeNotifier {
   void _updateSync() {
     final c = client;
     if (c != null && c.auth.currentSession != null) {
-      if (me == null || me!.id != c.auth.currentSession!.user.id) {
-        _ensureMember();
-      }
       if (sync.state == SyncState.off)
         sync.start(
           SupabaseRemoteStore(
@@ -200,7 +169,6 @@ class Services extends ChangeNotifier {
 
   Future<void> signOut() async {
     sync.stop();
-    me = null;
     try {
       await client?.auth.signOut();
     } catch (_) {}

@@ -37,6 +37,7 @@ Color statusColor(String status) => switch (status) {
   JobStatus.inProgress => const Color(0xFF1F6FB2),
   JobStatus.done => const Color(0xFF2E9D52),
   JobStatus.delivered => const Color(0xFF6B7785),
+  JobStatus.processed => const Color(0xFF7B52AB),
   JobStatus.cancelled => const Color(0xFFC0392B),
   _ => Colors.grey,
 };
@@ -47,9 +48,57 @@ Color _neon(String status) => switch (status) {
   JobStatus.inProgress => const Color(0xFF38BDF8),
   JobStatus.done => const Color(0xFF34D399),
   JobStatus.delivered => const Color(0xFF9CA3C0),
+  JobStatus.processed => const Color(0xFFC4A1FF),
   JobStatus.cancelled => const Color(0xFFFB7185),
   _ => Colors.grey,
 };
+
+/// "Öncelikli" iş etiketi.
+class PriorityChip extends StatelessWidget {
+  const PriorityChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = dark ? const Color(0xFFFF5470) : const Color(0xFFC62828);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: c,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.priority_high, size: 13, color: dark ? Colors.black : Colors.white),
+          Text(
+            'Öncelikli',
+            style: TextStyle(
+              color: dark ? Colors.black : Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Listedeki ücret yazısı: tek kalem ve adet 1'den çoksa "2 × ₺500 = ₺1.000",
+/// değilse toplam.
+String jobPriceLabel(Job j) {
+  if (j.price == null) return '';
+  final items = j.items;
+  if (items.length == 1 &&
+      items.first.unit != null &&
+      (items.first.qty ?? 1) != 1) {
+    final it = items.first;
+    return '${fmtQty(it.qty)} × ${fmtMoney(it.unit, j.currency)} = '
+        '${fmtMoney(j.price, j.currency)}';
+  }
+  return fmtMoney(j.price, j.currency);
+}
 
 class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});

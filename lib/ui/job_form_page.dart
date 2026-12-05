@@ -44,6 +44,10 @@ class _JobFormPageState extends State<JobFormPage> {
     for (final it in _job.items) _ItemRow(it, _markChanged),
     if (_job.items.isEmpty) _ItemRow(PriceItem(qty: 1), _markChanged),
   ];
+  late final List<_PayRow> _pays = [
+    for (final x in _job.payments) _PayRow(x, _markChanged),
+  ];
+  late bool _priority = _job.priority;
   late final _assignee = TextEditingController(text: _job.assignee);
 
   final _formKey = GlobalKey<FormState>();
@@ -85,6 +89,9 @@ class _JobFormPageState extends State<JobFormPage> {
   @override
   void dispose() {
     for (final r in _items) {
+      r.dispose();
+    }
+    for (final r in _pays) {
       r.dispose();
     }
     services.db.removeListener(_loadExtras);
@@ -171,6 +178,8 @@ class _JobFormPageState extends State<JobFormPage> {
       ..description = _desc.text.trim()
       ..currency = _currency
       ..items = [for (final r in _items) r.value]
+      ..payments = [for (final r in _pays) r.value]
+      ..priority = _priority
       ..assignee = _assignee.text.trim();
   }
 
@@ -183,6 +192,7 @@ class _JobFormPageState extends State<JobFormPage> {
     }
     setState(() => _saving = true);
     _applyFields();
+    if (_isNew && _job.createdBy.isEmpty) _job.createdBy = services.authorName;
     await services.db.save(_job.rec);
     if (!mounted) return true;
     setState(() {
@@ -478,6 +488,17 @@ class _JobFormPageState extends State<JobFormPage> {
             ],
           ),
           gap,
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Öncelikli iş'),
+            secondary: const Icon(Icons.priority_high),
+            value: _priority,
+            onChanged: (v) => setState(() {
+              _priority = v;
+              _changed = true;
+            }),
+          ),
+          gap,
           Row(
             children: [
               Expanded(
@@ -543,6 +564,10 @@ class _JobFormPageState extends State<JobFormPage> {
         total += t;
         any = true;
       }
+    }
+    var paid = 0.0;
+    for (final x in _pays) {
+      paid += x.value.amount ?? 0;
     }
     return InputDecorator(
       decoration: const InputDecoration(
@@ -659,6 +684,62 @@ class _JobFormPageState extends State<JobFormPage> {
               label: const Text('Kalem ekle'),
             ),
           ),
+          const Divider(height: 24),
+          Text('Alınan para', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          for (var i = 0; i < _pays.length; i++) ...[
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _pays[i].note,
+                    decoration: const InputDecoration(
+                      labelText: 'Not (peşinat, havale...)',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _pays[i].amount,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Tutar',
+                      suffixText: sym,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Sil',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() {
+                    _pays.removeAt(i).dispose();
+                    _changed = true;
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                _pays.add(_PayRow(Payment(), _markChanged));
+                _changed = true;
+              }),
+              icon: const Icon(Icons.add),
+              label: const Text('Ödeme ekle'),
+            ),
+          ),
           const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -666,23 +747,17 @@ class _JobFormPageState extends State<JobFormPage> {
               color: cs.primaryContainer,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Row(
+            child: Column(
               children: [
-                Text(
-                  'TOPLAM',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: cs.onPrimaryContainer,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  any ? fmtMoney(total, _currency) : '-',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                    color: cs.onPrimaryContainer,
-                  ),
+                if (paid > 0) ...[
+                  _sumRow('Toplam', any ? fmtMoney(total, _currency) : '-', cs),
+                  _sumRow('Alınan', '- ${fmtMoney(paid, _currency)}', cs),
+                ],
+                _sumRow(
+                  paid > 0 ? 'KALAN' : 'TOPLAM',
+                  any ? fmtMoney(total - paid, _currency) : '-',
+                  cs,
+                  big: true,
                 ),
               ],
             ),
@@ -690,6 +765,15 @@ class _JobFormPageState extends State<JobFormPage> {
         ],
       ),
     );
+  }
+
+  Widget _sumRow(String label, String value, ColorScheme cs, {bool big = false}) {
+    final st = TextStyle(
+      fontWeight: big ? FontWeight.bold : FontWeight.w500,
+      fontSize: big ? 18 : 14,
+      color: cs.onPrimaryContainer,
+    );
+    return Row(children: [Text(label, style: st), const Spacer(), Text(value, style: st)]);
   }
 
   Widget _revisionsTab() {
@@ -1112,5 +1196,30 @@ class _ItemRow {
     name.dispose();
     qty.dispose();
     unit.dispose();
+  }
+}
+
+/// Formdaki bir alınan para satırının yazı kutuları.
+class _PayRow {
+  _PayRow(Payment p, VoidCallback onChange)
+    : note = TextEditingController(text: p.note),
+      amount = TextEditingController(
+        text: p.amount == null
+            ? ''
+            : p.amount!.toStringAsFixed(2).replaceAll('.', ','),
+      ) {
+    for (final c in [note, amount]) {
+      c.addListener(onChange);
+    }
+  }
+
+  final TextEditingController note, amount;
+
+  Payment get value =>
+      Payment(note: note.text.trim(), amount: parseMoney(amount.text));
+
+  void dispose() {
+    note.dispose();
+    amount.dispose();
   }
 }

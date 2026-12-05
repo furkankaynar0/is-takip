@@ -122,7 +122,20 @@ class _JobViewPageState extends State<JobViewPage> {
                         style: theme.textTheme.bodyLarge,
                       ),
                     ),
+                    if (job.priority)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 10),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: PriorityChip(),
+                        ),
+                      ),
                     if (job.items.isNotEmpty) _priceBox(job),
+                    if (job.createdBy.isNotEmpty)
+                      _field(
+                        'Kaydeden',
+                        Text(job.createdBy, style: theme.textTheme.bodyLarge),
+                      ),
                     Row(
                       children: [
                         Expanded(
@@ -246,15 +259,37 @@ class _JobViewPageState extends State<JobViewPage> {
               ),
             ),
           const Divider(height: 12),
+          if (job.paid > 0) ...[
+            Row(
+              children: [
+                const Text('Toplam'),
+                const Spacer(),
+                Text(fmtMoney(job.price, cur)),
+              ],
+            ),
+            for (final x in job.payments)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('Alınan${x.note.isEmpty ? '' : ' (${x.note})'}'),
+                    ),
+                    Text('- ${fmtMoney(x.amount, cur)}'),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+          ],
           Row(
             children: [
-              const Text(
-                'TOPLAM',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                job.paid > 0 ? 'KALAN' : 'TOPLAM',
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const Spacer(),
               Text(
-                fmtMoney(job.price, cur),
+                fmtMoney(job.paid > 0 ? job.balance : job.price, cur),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,

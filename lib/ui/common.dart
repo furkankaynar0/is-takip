@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/sync_service.dart';
 import '../main.dart';
 import 'brand.dart';
+import 'calculator.dart';
+import 'settings_page.dart';
 import 'backup_page.dart';
 import 'setup_page.dart';
 import 'trash_page.dart';
@@ -51,6 +53,11 @@ AppBar pageAppBar(
     actions: [
       const SyncIndicator(),
       ...extra,
+      IconButton(
+        tooltip: 'Hesap makinesi',
+        icon: const Icon(Icons.calculate_outlined),
+        onPressed: () => showCalculator(context),
+      ),
       if (onExport != null)
         IconButton(
           tooltip: exportTip,
@@ -138,6 +145,10 @@ class SettingsMenu extends StatelessWidget {
       icon: const Icon(Icons.more_vert),
       onSelected: (v) async {
         switch (v) {
+          case 'settings':
+            await Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsPage()),
+            );
           case 'trash':
             await Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const TrashPage()));
@@ -163,6 +174,13 @@ class SettingsMenu extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: 'settings',
+          child: ListTile(
+            leading: Icon(Icons.person_outline),
+            title: Text('Ayarlar (adın)'),
+          ),
+        ),
         const PopupMenuItem(
           value: 'trash',
           child: ListTile(

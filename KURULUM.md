@@ -87,10 +87,14 @@ Uygulamada üç sayfa var: **İşler**, **Cariler** ve **Üyeler** (bilgisayarda
 - Teslim tarihi geçmiş işler kırmızı görünür.
 - İş ekranındaki **yazıcı simgesi** o işin çıktısını (bilgiler, revizyonlar, dosya listesi) **PDF, Excel ya da Word** olarak verir.
 
-### Üyeler
-- Uygulamaya giriş yapmış herkes listelenir (ad, görev, son giriş). Kendi satırındaki kalemle adını ve görevini düzenle; revizyonlarda bu ad görünür.
-- Yeni üye eklemek için 2. bölümdeki gibi Supabase'de kullanıcı aç. Kişi ilk girişinde listeye düşer.
-- Bulut bağlantısı ister; "Sadece bu cihaz" modunda kapalıdır.
+### Yeni özellikler (v1.0.18)
+- **Alınan para:** Ücret kutusunda TOPLAM'ın hemen üstünde **Ödeme ekle** ile işten aldığın parayı yaz (not + tutar, birden fazla olabilir). Alt kutu Toplam, Alınan ve **KALAN** gösterir. Listede "Kalan" sütunu çıkar.
+- **Adet × ücret:** İşler listesinde tek kalemli işte "2 × ₺500 = ₺1.000" görünür; Adet sütunu da durur.
+- **Öncelikli:** İş formunda **Öncelikli iş** anahtarını aç; listede kırmızı etiket çıkar. Üstteki süzgeçten "Öncelikli"yi seçip sadece onları görebilirsin.
+- **İşlendi durumu ve İşlenenler sekmesi:** Durumu "İşlendi" yapılan iş İşler listesinden kalkar, soldaki (telefonda alttaki) **İşlenenler** sekmesinde görünür. Geri almak için işi açıp durumunu değiştir.
+- **Hesap makinesi:** Üst çubuktaki hesap makinesi simgesi. + − × ÷ yapar; bilgisayarda klavyeden de yazılır (Enter = eşittir, Esc = temizle).
+- **Ayarlar (adın):** **⋮ → Ayarlar** bölümüne adını yaz. Her kişi kendi cihazında kendi adını yazar. O cihazdan açılan yeni işlerde ve revizyonlarda **Kaydeden** olarak otomatik görünür.
+- **Üyeler** bölümü kaldırıldı.
 
 ### Çöp kutusu
 - Silinen iş, cari, revizyon ve dosyalar hemen yok olmaz: **⋮ → Çöp kutusu**'na gider ve **30 gün** bekler.

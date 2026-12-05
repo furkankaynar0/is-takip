@@ -3,9 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import 'customers_page.dart';
 import 'jobs_page.dart';
-import 'team_pages.dart';
 
-/// Ana ekran: İşler, Cariler ve Üyeler sayfaları arasında geçiş.
+/// Ana ekran: İşler, İşlenenler ve Cariler sayfaları arasında geçiş.
 /// Bilgisayarda solda dikey menü, telefonda altta sekmeler.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -36,11 +35,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) services.sync.syncNow();
   }
 
-  static const _pages = [JobsPage(), CustomersPage(), MembersPage()];
+  static const _pages = [
+    JobsPage(),
+    JobsPage(processed: true),
+    CustomersPage(),
+  ];
   static const _items = [
     (Icons.assignment_outlined, Icons.assignment, 'İşler'),
+    (Icons.task_alt_outlined, Icons.task_alt, 'İşlenenler'),
     (Icons.people_outline, Icons.people, 'Cariler'),
-    (Icons.badge_outlined, Icons.badge, 'Üyeler'),
   ];
 
   @override

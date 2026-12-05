@@ -12,9 +12,14 @@ import 'job_view_page.dart';
 
 const _allFilter = 'Tümü';
 const _openFilter = 'Açık işler';
+const _priorityFilter = 'Öncelikli';
 
+/// [processed] doğruysa "İşlenenler" sekmesi: yalnız durumu "İşlendi" olanlar.
+/// Yanlışsa "İşler" sekmesi: işlenenler hariç hepsi.
 class JobsPage extends StatefulWidget {
-  const JobsPage({super.key});
+  const JobsPage({super.key, this.processed = false});
+
+  final bool processed;
 
   @override
   State<JobsPage> createState() => _JobsPageState();
@@ -62,12 +67,15 @@ class _JobsPageState extends State<JobsPage> {
   List<Job> get _visible {
     final q = _search.toLowerCase().trim();
     final list = _jobs.where((j) {
+      if ((j.status == JobStatus.processed) != widget.processed) return false;
       if (_statusFilter == _openFilter &&
           (j.status == JobStatus.delivered ||
               j.status == JobStatus.cancelled)) {
         return false;
       }
+      if (_statusFilter == _priorityFilter && !j.priority) return false;
       if (_statusFilter != _openFilter &&
+          _statusFilter != _priorityFilter &&
           _statusFilter != _allFilter &&
           j.status != _statusFilter) {
         return false;
@@ -79,25 +87,30 @@ class _JobsPageState extends State<JobsPage> {
       return j.customerNo.toLowerCase() == q ||
           j.customerName.toLowerCase().contains(q) ||
           j.description.toLowerCase().contains(q) ||
+          j.createdBy.toLowerCase().contains(q) ||
           j.assignee.toLowerCase().contains(q);
     }).toList();
 
-    int cmp(Job a, Job b) => switch (_sortColumn) {
-      0 => compareNoStr(a.customerNo, b.customerNo),
-      1 => a.customerName.toLowerCase().compareTo(b.customerName.toLowerCase()),
-      2 => a.description.toLowerCase().compareTo(b.description.toLowerCase()),
-      3 => a.receivedAt.compareTo(b.receivedAt),
-      4 => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
-      5 =>
-        JobStatus.all
-            .indexOf(a.status)
-            .compareTo(JobStatus.all.indexOf(b.status)),
-      6 => (a.totalQty ?? 0).compareTo(b.totalQty ?? 0),
-      7 => (a.price ?? 0).compareTo(b.price ?? 0),
-      8 => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
-      9 => a.revisionCount.compareTo(b.revisionCount),
-      _ => a.fileCount.compareTo(b.fileCount),
-    };
+    final cmps = <int Function(Job, Job)>[
+      (a, b) => compareNoStr(a.customerNo, b.customerNo),
+      (a, b) =>
+          a.customerName.toLowerCase().compareTo(b.customerName.toLowerCase()),
+      (a, b) =>
+          a.description.toLowerCase().compareTo(b.description.toLowerCase()),
+      (a, b) => a.receivedAt.compareTo(b.receivedAt),
+      (a, b) => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
+      (a, b) => JobStatus.all
+          .indexOf(a.status)
+          .compareTo(JobStatus.all.indexOf(b.status)),
+      (a, b) => (a.totalQty ?? 0).compareTo(b.totalQty ?? 0),
+      (a, b) => (a.price ?? 0).compareTo(b.price ?? 0),
+      (a, b) => (a.balance ?? 0).compareTo(b.balance ?? 0),
+      (a, b) => a.assignee.toLowerCase().compareTo(b.assignee.toLowerCase()),
+      (a, b) => a.createdBy.toLowerCase().compareTo(b.createdBy.toLowerCase()),
+      (a, b) => a.revisionCount.compareTo(b.revisionCount),
+      (a, b) => a.fileCount.compareTo(b.fileCount),
+    ];
+    int cmp(Job a, Job b) => cmps[_sortColumn.clamp(0, cmps.length - 1)](a, b);
     list.sort((a, b) => _sortAsc ? cmp(a, b) : cmp(b, a));
     return list;
   }
@@ -115,7 +128,7 @@ class _JobsPageState extends State<JobsPage> {
     final list = _visible;
     if (list.isEmpty) return showSnack(context, 'Dışa aktarılacak iş yok.');
     try {
-      final path = await saveXlsx('isler', [jobsSheet(list)]);
+      final path = await saveXlsx(widget.processed ? 'islenenler' : 'isler', [jobsSheet(list)]);
       if (path != null && mounted) {
         showSnack(context, '${list.length} iş Excel dosyasına aktarıldı.');
       }
@@ -129,8 +142,14 @@ class _JobsPageState extends State<JobsPage> {
     final wide = isWide(context);
     final visible = _visible;
     return Scaffold(
-      appBar: pageAppBar(context, 'İşler', onExport: _export),
-      floatingActionButton: FloatingActionButton.extended(
+      appBar: pageAppBar(
+        context,
+        widget.processed ? 'İşlenenler' : 'İşler',
+        onExport: _export,
+      ),
+      floatingActionButton: widget.processed
+          ? null
+          : FloatingActionButton.extended(
         heroTag: 'job',
         onPressed: () => _openJob(null),
         icon: const Icon(Icons.add),
@@ -148,7 +167,10 @@ class _JobsPageState extends State<JobsPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        _jobs.isEmpty
+                        widget.processed
+                            ? 'Henüz işlenen iş yok. Bir işin durumunu '
+                                  '"İşlendi" yapınca burada görünür.'
+                            : _jobs.isEmpty
                             ? 'Henüz iş yok. "Yeni iş" ile ilk kaydı ekle.'
                             : 'Bu filtreye uyan iş yok.',
                         textAlign: TextAlign.center,
@@ -176,7 +198,8 @@ class _JobsPageState extends State<JobsPage> {
       items: [
         _openFilter,
         _allFilter,
-        ...JobStatus.all,
+        _priorityFilter,
+        ...JobStatus.all.where((x) => x != JobStatus.processed),
       ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
       onChanged: (v) => setState(() => _statusFilter = v!),
     );
@@ -202,8 +225,7 @@ class _JobsPageState extends State<JobsPage> {
               children: [
                 Expanded(child: search),
                 const SizedBox(width: 16),
-                status,
-                const SizedBox(width: 16),
+                if (!widget.processed) ...[status, const SizedBox(width: 16)],
                 assignee,
                 const SizedBox(width: 16),
                 count,
@@ -214,8 +236,10 @@ class _JobsPageState extends State<JobsPage> {
                 search,
                 Row(
                   children: [
-                    status,
-                    const SizedBox(width: 12),
+                    if (!widget.processed) ...[
+                      status,
+                      const SizedBox(width: 12),
+                    ],
                     Flexible(child: assignee),
                     const Spacer(),
                     count,
@@ -251,6 +275,7 @@ class _JobsPageState extends State<JobsPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (j.priority) ...[const PriorityChip(), const SizedBox(width: 6)],
               StatusChip(j.status),
             ],
           ),
@@ -276,13 +301,22 @@ class _JobsPageState extends State<JobsPage> {
                           : null,
                     ),
                   if (j.assignee.isNotEmpty) Text('👤 ${j.assignee}'),
+                  if (j.createdBy.isNotEmpty) Text('✎ ${j.createdBy}'),
                   if (j.price != null)
                     Text(
                       [
-                        if (j.totalQty != null) '${fmtQty(j.totalQty)} adet',
-                        fmtMoney(j.price, j.currency),
+                        if (j.totalQty != null &&
+                            !(j.items.length == 1 &&
+                                (j.items.first.qty ?? 1) != 1))
+                          '${fmtQty(j.totalQty)} adet',
+                        jobPriceLabel(j),
                       ].join(' · '),
                       style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  if (j.paid > 0)
+                    Text(
+                      'Kalan ${fmtMoney(j.balance, j.currency)}',
+                      style: TextStyle(color: theme.colorScheme.primary),
                     ),
                   if (j.revisionCount > 0) Text('Rev. ${j.revisionCount}'),
                   if (j.fileCount > 0) Text('📎 ${j.fileCount}'),
@@ -342,7 +376,9 @@ class _JobsPageState extends State<JobsPage> {
           col('Durum'),
           col('Adet', numeric: true),
           col('Ücret', numeric: true),
+          col('Kalan', numeric: true),
           col('Sorumlu'),
+          col('Kaydeden'),
           col('Rev.', numeric: true),
           col('Dosya', numeric: true),
           const DataColumn(label: Text('')),
@@ -376,10 +412,29 @@ class _JobsPageState extends State<JobsPage> {
                         : null,
                   ),
                 ),
-                cell(j, JobField.status, StatusChip(j.status)),
+                cell(
+                  j,
+                  JobField.status,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (j.priority) ...[
+                        const PriorityChip(),
+                        const SizedBox(width: 6),
+                      ],
+                      StatusChip(j.status),
+                    ],
+                  ),
+                ),
                 cell(j, null, Text(fmtQty(j.totalQty))),
-                cell(j, null, Text(fmtMoney(j.price, j.currency))),
+                cell(j, null, Text(jobPriceLabel(j))),
+                cell(
+                  j,
+                  null,
+                  Text(j.paid > 0 ? fmtMoney(j.balance, j.currency) : ''),
+                ),
                 cell(j, JobField.assignee, Text(j.assignee)),
+                cell(j, null, Text(j.createdBy)),
                 cell(
                   j,
                   null,

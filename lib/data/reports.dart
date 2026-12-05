@@ -81,6 +81,8 @@ Report jobReport(Job j, List<Revision> revisions, List<Attachment> files) {
         ('Teslim tarihi', _date(j.dueAt)),
         ('Durum', j.status),
         ('Sorumlu', j.assignee),
+        if (j.createdBy.isNotEmpty) ('Kaydeden', j.createdBy),
+        if (j.priority) ('Öncelik', 'Öncelikli'),
       ]),
       if (j.items.isNotEmpty)
         TableSection(
@@ -94,7 +96,18 @@ Report jobReport(Job j, List<Revision> revisions, List<Attachment> files) {
                 _m(it.unit, j.currency),
                 _m(it.total, j.currency),
               ],
-            ['TOPLAM', '', '', _m(j.price, j.currency)],
+            if (j.paid > 0) ...[
+              ['Toplam', '', '', _m(j.price, j.currency)],
+              for (final x in j.payments)
+                [
+                  'Alınan${x.note.isEmpty ? '' : ' (${x.note})'}',
+                  '',
+                  '',
+                  '- ${_m(x.amount, j.currency)}',
+                ],
+              ['KALAN', '', '', _m(j.balance, j.currency)],
+            ] else
+              ['TOPLAM', '', '', _m(j.price, j.currency)],
           ],
           flex: const [6, 1, 2, 2],
         ),

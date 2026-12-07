@@ -19,6 +19,7 @@ class JobStatus {
   static const inProgress = 'Yapılıyor';
   static const done = 'Tamamlandı';
   static const delivered = 'Teslim edildi';
+  static const paymentPending = 'Ödeme bekliyor';
   static const processed = 'İşlendi';
   static const cancelled = 'İptal';
 
@@ -27,10 +28,14 @@ class JobStatus {
     inProgress,
     done,
     delivered,
+    paymentPending,
     processed,
     cancelled,
   ];
-  static const closed = [done, delivered, processed, cancelled];
+  static const closed = [done, delivered, paymentPending, processed, cancelled];
+
+  /// Kendi sekmesi olan durumlar; bunlar "İşler" listesinde görünmez.
+  static const tabbed = [done, delivered, paymentPending, processed];
 }
 
 /// Para birimleri.

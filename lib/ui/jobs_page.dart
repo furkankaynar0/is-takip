@@ -14,12 +14,13 @@ const _allFilter = 'Tümü';
 const _openFilter = 'Açık işler';
 const _priorityFilter = 'Öncelikli';
 
-/// [processed] doğruysa "İşlenenler" sekmesi: yalnız durumu "İşlendi" olanlar.
-/// Yanlışsa "İşler" sekmesi: işlenenler hariç hepsi.
+/// [status] verilirse o durumdaki işlerin sekmesi (Tamamlandı, Teslim, Ödeme,
+/// İşlendi). Verilmezse "İşler" sekmesi: kendi sekmesi olmayan durumlar.
 class JobsPage extends StatefulWidget {
-  const JobsPage({super.key, this.processed = false});
+  const JobsPage({super.key, this.status, this.title = 'İşler'});
 
-  final bool processed;
+  final String? status;
+  final String title;
 
   @override
   State<JobsPage> createState() => _JobsPageState();
@@ -67,7 +68,11 @@ class _JobsPageState extends State<JobsPage> {
   List<Job> get _visible {
     final q = _search.toLowerCase().trim();
     final list = _jobs.where((j) {
-      if ((j.status == JobStatus.processed) != widget.processed) return false;
+      if (widget.status != null) {
+        if (j.status != widget.status) return false;
+      } else if (JobStatus.tabbed.contains(j.status)) {
+        return false;
+      }
       if (_statusFilter == _openFilter &&
           (j.status == JobStatus.delivered ||
               j.status == JobStatus.cancelled)) {
@@ -128,7 +133,7 @@ class _JobsPageState extends State<JobsPage> {
     final list = _visible;
     if (list.isEmpty) return showSnack(context, 'Dışa aktarılacak iş yok.');
     try {
-      final path = await saveXlsx(widget.processed ? 'islenenler' : 'isler', [jobsSheet(list)]);
+      final path = await saveXlsx(widget.status != null ? 'isler_${widget.title}' : 'isler', [jobsSheet(list)]);
       if (path != null && mounted) {
         showSnack(context, '${list.length} iş Excel dosyasına aktarıldı.');
       }
@@ -144,10 +149,10 @@ class _JobsPageState extends State<JobsPage> {
     return Scaffold(
       appBar: pageAppBar(
         context,
-        widget.processed ? 'İşlenenler' : 'İşler',
+        widget.title,
         onExport: _export,
       ),
-      floatingActionButton: widget.processed
+      floatingActionButton: widget.status != null
           ? null
           : FloatingActionButton.extended(
         heroTag: 'job',
@@ -167,9 +172,9 @@ class _JobsPageState extends State<JobsPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        widget.processed
-                            ? 'Henüz işlenen iş yok. Bir işin durumunu '
-                                  '"İşlendi" yapınca burada görünür.'
+                        widget.status != null
+                            ? 'Burada henüz iş yok. Bir işin durumunu '
+                                  '"${widget.status}" yapınca burada görünür.'
                             : _jobs.isEmpty
                             ? 'Henüz iş yok. "Yeni iş" ile ilk kaydı ekle.'
                             : 'Bu filtreye uyan iş yok.',
@@ -199,7 +204,7 @@ class _JobsPageState extends State<JobsPage> {
         _openFilter,
         _allFilter,
         _priorityFilter,
-        ...JobStatus.all.where((x) => x != JobStatus.processed),
+        ...JobStatus.all.where((x) => !JobStatus.tabbed.contains(x)),
       ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
       onChanged: (v) => setState(() => _statusFilter = v!),
     );
@@ -225,7 +230,7 @@ class _JobsPageState extends State<JobsPage> {
               children: [
                 Expanded(child: search),
                 const SizedBox(width: 16),
-                if (!widget.processed) ...[status, const SizedBox(width: 16)],
+                if (widget.status == null) ...[status, const SizedBox(width: 16)],
                 assignee,
                 const SizedBox(width: 16),
                 count,
@@ -236,7 +241,7 @@ class _JobsPageState extends State<JobsPage> {
                 search,
                 Row(
                   children: [
-                    if (!widget.processed) ...[
+                    if (widget.status == null) ...[
                       status,
                       const SizedBox(width: 12),
                     ],

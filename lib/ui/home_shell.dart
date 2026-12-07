@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/models.dart';
 import '../main.dart';
 import 'customers_page.dart';
 import 'jobs_page.dart';
@@ -37,12 +38,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   static const _pages = [
     JobsPage(),
-    JobsPage(processed: true),
+    JobsPage(status: JobStatus.done, title: 'Tamamlandı'),
+    JobsPage(status: JobStatus.delivered, title: 'Teslim'),
+    JobsPage(status: JobStatus.paymentPending, title: 'Ödeme'),
+    JobsPage(status: JobStatus.processed, title: 'İşlendi'),
     CustomersPage(),
   ];
   static const _items = [
     (Icons.assignment_outlined, Icons.assignment, 'İşler'),
-    (Icons.task_alt_outlined, Icons.task_alt, 'İşlenenler'),
+    (Icons.check_circle_outline, Icons.check_circle, 'Tamamlandı'),
+    (Icons.local_shipping_outlined, Icons.local_shipping, 'Teslim'),
+    (Icons.payments_outlined, Icons.payments, 'Ödeme'),
+    (Icons.inventory_2_outlined, Icons.inventory_2, 'İşlendi'),
     (Icons.people_outline, Icons.people, 'Cariler'),
   ];
 

@@ -91,7 +91,7 @@ Uygulamada üç sayfa var: **İşler**, **Cariler** ve **Üyeler** (bilgisayarda
 - **Alınan para:** Ücret kutusunda TOPLAM'ın hemen üstünde **Ödeme ekle** ile işten aldığın parayı yaz (not + tutar, birden fazla olabilir). Alt kutu Toplam, Alınan ve **KALAN** gösterir. Listede "Kalan" sütunu çıkar.
 - **Adet × ücret:** İşler listesinde tek kalemli işte "2 × ₺500 = ₺1.000" görünür; Adet sütunu da durur.
 - **Öncelikli:** İş formunda **Öncelikli iş** anahtarını aç; listede kırmızı etiket çıkar. Üstteki süzgeçten "Öncelikli"yi seçip sadece onları görebilirsin.
-- **İşlendi durumu ve İşlenenler sekmesi:** Durumu "İşlendi" yapılan iş İşler listesinden kalkar, soldaki (telefonda alttaki) **İşlenenler** sekmesinde görünür. Geri almak için işi açıp durumunu değiştir.
+- **Sekmeler:** Soldaki (telefonda alttaki) menü: **İşler, Tamamlandı, Teslim, Ödeme, İşlendi, Cari**. Bir işin durumunu Tamamlandı, Teslim edildi, Ödeme bekliyor ya da İşlendi yapınca iş İşler listesinden kalkıp o sekmede görünür. Geri almak için işi açıp durumunu değiştir. İşler listesindeki süzgeçte bu durumlar yoktur.
 - **Hesap makinesi:** Üst çubuktaki hesap makinesi simgesi. + − × ÷ yapar; bilgisayarda klavyeden de yazılır (Enter = eşittir, Esc = temizle).
 - **Ayarlar (adın):** **⋮ → Ayarlar** bölümüne adını yaz. Her kişi kendi cihazında kendi adını yazar. O cihazdan açılan yeni işlerde ve revizyonlarda **Kaydeden** olarak otomatik görünür.
 - **Üyeler** bölümü kaldırıldı.

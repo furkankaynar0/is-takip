@@ -259,81 +259,89 @@ Future<Uint8List> renderPdf(
             ),
           ),
           pw.SizedBox(height: 6),
-          switch (s) {
-            InfoSection(:final pairs) => pw.Table(
-              columnWidths: const {
-                0: pw.FixedColumnWidth(110),
-                1: pw.FlexColumnWidth(),
-              },
-              border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-              children: [
-                for (final (k, v) in pairs)
-                  pw.TableRow(
-                    children: [
-                      pw.Container(
-                        color: light,
-                        padding: const pw.EdgeInsets.all(5),
-                        child: pw.Text(
-                          k,
-                          style: pw.TextStyle(
-                            fontWeight: pw.FontWeight.bold,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.all(5),
-                        child: pw.Text(
-                          v,
-                          style: const pw.TextStyle(fontSize: 10),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            TableSection(:final headers, :final rows, :final flex) => pw.Table(
-              columnWidths: {
-                for (var i = 0; i < headers.length; i++)
-                  i: pw.FlexColumnWidth((flex?[i] ?? 1).toDouble()),
-              },
-              border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-              children: [
-                pw.TableRow(
-                  decoration: const pw.BoxDecoration(color: light),
-                  children: [
-                    for (final h in headers)
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.all(5),
-                        child: pw.Text(
-                          h,
-                          style: pw.TextStyle(
-                            fontWeight: pw.FontWeight.bold,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                  ],
+          if (s is ImageSection)
+            ..._pdfImageRows(s.images)
+          else
+            switch (s) {
+              InfoSection(:final pairs) => pw.Table(
+                columnWidths: const {
+                  0: pw.FixedColumnWidth(110),
+                  1: pw.FlexColumnWidth(),
+                },
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey400,
+                  width: 0.5,
                 ),
-                for (final row in rows)
-                  pw.TableRow(
-                    children: [
-                      for (final c in row)
+                children: [
+                  for (final (k, v) in pairs)
+                    pw.TableRow(
+                      children: [
+                        pw.Container(
+                          color: light,
+                          padding: const pw.EdgeInsets.all(5),
+                          child: pw.Text(
+                            k,
+                            style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(5),
                           child: pw.Text(
-                            c,
-                            style: const pw.TextStyle(fontSize: 9),
+                            v,
+                            style: const pw.TextStyle(fontSize: 10),
                           ),
                         ),
-                    ],
+                      ],
+                    ),
+                ],
+              ),
+              TableSection(:final headers, :final rows, :final flex) =>
+                pw.Table(
+                  columnWidths: {
+                    for (var i = 0; i < headers.length; i++)
+                      i: pw.FlexColumnWidth((flex?[i] ?? 1).toDouble()),
+                  },
+                  border: pw.TableBorder.all(
+                    color: PdfColors.grey400,
+                    width: 0.5,
                   ),
-              ],
-            ),
-            ImageSection(:final images) => pw.Column(
-              children: [for (final im in images) _pdfImage(im, light)],
-            ),
-          },
+                  children: [
+                    pw.TableRow(
+                      decoration: const pw.BoxDecoration(color: light),
+                      children: [
+                        for (final h in headers)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(5),
+                            child: pw.Text(
+                              h,
+                              style: pw.TextStyle(
+                                fontWeight: pw.FontWeight.bold,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    for (final row in rows)
+                      pw.TableRow(
+                        children: [
+                          for (final c in row)
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.all(5),
+                              child: pw.Text(
+                                c,
+                                style: const pw.TextStyle(fontSize: 9),
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ImageSection() => pw.SizedBox(),
+            },
         ],
       ],
     ),
@@ -341,29 +349,63 @@ Future<Uint8List> renderPdf(
   return doc.save();
 }
 
-/// Sayfaya sığan boyutta fotoğraf ve altında adı. (Yükseklik sınırlı ki
-/// her fotoğraf tek sayfaya sığsın.)
-pw.Widget _pdfImage(ReportImage im, PdfColor light) {
-  final (w, h) = im.fit(531, 330);
-  return pw.Container(
-    margin: const pw.EdgeInsets.only(bottom: 10),
-    padding: const pw.EdgeInsets.all(4),
-    decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
-    ),
-    child: pw.Column(
-      children: [
-        pw.Image(pw.MemoryImage(im.jpeg), width: w, height: h),
-        pw.SizedBox(height: 4),
-        pw.Text(im.name, style: const pw.TextStyle(fontSize: 8)),
-      ],
-    ),
-  );
+/// Küçük fotoğraflar yan yana, satırda [_perRow] tane; her biri altında adı.
+/// Her satır ayrı öğe ki sayfa sonunda bölünebilsin.
+const _perRow = 4;
+
+List<pw.Widget> _pdfImageRows(List<ReportImage> images) {
+  const gap = 8.0, cellW = (531 - gap * (_perRow - 1)) / _perRow;
+  const box = cellW - 10;
+  return [
+    for (var i = 0; i < images.length; i += _perRow)
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: gap),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            for (var k = i; k < i + _perRow && k < images.length; k++) ...[
+              if (k > i) pw.SizedBox(width: gap),
+              pw.Container(
+                width: cellW,
+                padding: const pw.EdgeInsets.all(4),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
+                ),
+                child: pw.Column(
+                  children: [
+                    pw.SizedBox(
+                      width: box,
+                      height: box,
+                      child: pw.Center(
+                        child: pw.Image(
+                          pw.MemoryImage(images[k].jpeg),
+                          fit: pw.BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    pw.SizedBox(height: 3),
+                    pw.Text(
+                      images[k].name,
+                      style: const pw.TextStyle(fontSize: 7),
+                      maxLines: 1,
+                      overflow: pw.TextOverflow.clip,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+  ];
 }
 
 // ---------------- Excel ----------------
 
-const _xlsxImgW = 480.0, _xlsxImgH = 360.0, _xlsxRowPx = 20.0;
+const _xlsxBox = 105.0, _xlsxRowPx = 20.0;
+const _xlsxWidths = <double>[18, 40, 16, 16, 16];
+// Excel'de genişlik karakter sayısıdır; ≈ 7 px/karakter + 5 px.
+final _xlsxColPx = [for (final w in _xlsxWidths) w * 7 + 5];
 
 List<int> renderXlsx(Report r) {
   final pics = <XlsxPicture>[];
@@ -382,30 +424,40 @@ List<int> renderXlsx(Report r) {
         rows.add(headers);
         rows.addAll(data);
       case ImageSection(:final images):
-        for (final im in images) {
-          rows.add([im.name]);
-          final (w, h) = im.fit(_xlsxImgW, _xlsxImgH);
+        // Her sütuna bir küçük fotoğraf (ortalanmış), altında adı.
+        final perRow = _xlsxColPx.length;
+        for (var i = 0; i < images.length; i += perRow) {
           // buildXlsx ilk satırı başlıklara ayırdığı için +1.
-          pics.add(XlsxPicture(rows.length + 1, im, w, h));
-          // Fotoğrafın altına düşen satırları boş bırak (satır ≈ 20 px).
-          final skip = (h / _xlsxRowPx).ceil() + 1;
-          for (var i = 0; i < skip; i++) {
+          final top = rows.length + 1;
+          var x = 0.0;
+          final names = <String>[];
+          for (var c = 0; c < perRow; c++) {
+            final k = i + c;
+            if (k < images.length) {
+              final (w, h) = images[k].fit(_xlsxBox, _xlsxBox);
+              final colW = _xlsxColPx[c];
+              pics.add(
+                XlsxPicture(top, images[k], w, h, x: x + (colW - w) / 2),
+              );
+              names.add(images[k].name);
+            }
+            x += _xlsxColPx[c];
+          }
+          // Fotoğrafların kapladığı satırları boş bırak, sonra adlar.
+          final skip = (_xlsxBox / _xlsxRowPx).ceil();
+          for (var j = 0; j < skip; j++) {
             rows.add([]);
           }
+          rows.add(names);
         }
     }
     rows.add([]);
   }
   rows.add(['Oluşturma', _dt.format(DateTime.now())]);
-  const widths = <double>[18, 40, 16, 16, 16];
-  final xlsx = buildXlsx([SheetSpec(r.title, const [], rows, widths: widths)]);
-  return embedXlsxPictures(
-    xlsx,
-    pics,
-    // Excel'de genişlik karakter sayısıdır; ≈ 7 px/karakter + 5 px.
-    colPx: [for (final w in widths) w * 7 + 5],
-    rowPx: _xlsxRowPx,
-  );
+  final xlsx = buildXlsx([
+    SheetSpec(r.title, const [], rows, widths: _xlsxWidths),
+  ]);
+  return embedXlsxPictures(xlsx, pics, colPx: _xlsxColPx, rowPx: _xlsxRowPx);
 }
 
 // ---------------- Word (.docx) ----------------
@@ -413,11 +465,11 @@ List<int> renderXlsx(Report r) {
 List<int> renderDocx(Report r) {
   const esc = xmlEsc;
   final media = <List<int>>[];
-  // Satır içi resim: genişlik en fazla 16 cm, yükseklik en fazla 12 cm.
+  // Küçük satır içi resim: en fazla 3,6 x 3,6 cm.
   String picture(ReportImage im) {
     media.add(im.jpeg);
     final n = media.length;
-    final (w, h) = im.fit(605, 454); // 96 dpi'de 16 x 12 cm
+    final (w, h) = im.fit(136, 136); // 96 dpi'de ≈ 3,6 cm
     final cx = emu(w), cy = emu(h);
     return '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr>'
         '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
@@ -484,14 +536,20 @@ List<int> renderDocx(Report r) {
           ]),
         );
       case ImageSection(:final images):
-        for (final im in images) {
-          body
-            ..write(picture(im))
-            ..write(
-              '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="200"/></w:pPr>'
-              '${run(im.name, size: 16, color: '666666')}</w:p>',
-            );
-        }
+        // Kenarlıksız tablo: satırda 4 fotoğraf, her birinin altında adı.
+        const per = 4, colW = 9906 ~/ per;
+        String imgCell(ReportImage? im) =>
+            '<w:tc><w:tcPr><w:tcW w:w="$colW" w:type="dxa"/></w:tcPr>'
+            '${im == null ? para('', after: 0) : '${picture(im)}<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr>${run(im.name, size: 14, color: '666666')}</w:p>'}'
+            '</w:tc>';
+        body.write(
+          '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'
+          '<w:tblLayout w:type="fixed"/></w:tblPr>'
+          '<w:tblGrid>${'<w:gridCol w:w="$colW"/>' * per}</w:tblGrid>'
+          '${[
+            for (var i = 0; i < images.length; i += per) '<w:tr>${[for (var k = i; k < i + per; k++) imgCell(k < images.length ? images[k] : null)].join()}</w:tr>',
+          ].join()}</w:tbl>',
+        );
     }
     body.write(para(''));
   }

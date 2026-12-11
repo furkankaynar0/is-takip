@@ -26,6 +26,11 @@ void main() {
     img.fill(jpg, color: img.ColorRgb8(20, 160, 160));
     File('${dir.path}/dikey.jpg').writeAsBytesSync(img.encodeJpg(jpg));
 
+    for (var i = 0; i < 4; i++) {
+      final e = img.Image(width: 600, height: 400 + i * 150);
+      img.fill(e, color: img.ColorRgb8(60 * i, 100, 200 - 40 * i));
+      File('${dir.path}/ek$i.jpg').writeAsBytesSync(img.encodeJpg(e));
+    }
     final photo = Platform.environment['TEST_PHOTO'];
     final files = [
       if (photo != null)
@@ -47,6 +52,13 @@ void main() {
         name: 'dikey.jpg',
         localPath: '${dir.path}/dikey.jpg',
       ),
+      for (var i = 0; i < 4; i++)
+        Attachment(
+          id: 'e$i',
+          ownerId: 'j',
+          name: 'ek$i.jpg',
+          localPath: '${dir.path}/ek$i.jpg',
+        ),
       Attachment(id: 'c', ownerId: 'j', name: 'inmemis.jpg'),
       Attachment(
         id: 'd',
@@ -56,7 +68,12 @@ void main() {
       ),
     ];
     final images = await loadReportImages(files);
-    expect(images.map((e) => e.fileId), [if (photo != null) 'p', 'a', 'b']);
+    expect(images.map((e) => e.fileId), [
+      if (photo != null) 'p',
+      'a',
+      'b',
+      for (var i = 0; i < 4; i++) 'e$i',
+    ]);
 
     final j = Job.create()
       ..customerNo = '00030'

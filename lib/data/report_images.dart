@@ -28,7 +28,7 @@ class ReportImage {
 
 /// Fotoğrafları çıktıda bu kadar pikselden büyük tutmaya gerek yok;
 /// dosya boyutu küçük kalır.
-const _maxSide = 1600;
+const _maxSide = 800;
 
 /// Cihazda inmiş olan resim eklerini okur, çevirir ve küçültür. Okunamayan
 /// (henüz inmemiş ya da desteklenmeyen biçimdeki) resimler atlanır; onlar
@@ -78,11 +78,12 @@ String xmlEsc(String s) => s
 /// 1 piksel = 9525 EMU (Office ölçü birimi).
 int emu(double px) => (px * 9525).round();
 
-/// Excel'deki bir fotoğrafın yeri: sol üst köşesinin satırı (0'dan) ve
-/// piksel olarak boyutu.
+/// Excel'deki bir fotoğrafın yeri: sol üst köşesinin satırı (0'dan), soldan
+/// uzaklığı ve boyutu (piksel).
 class XlsxPicture {
-  XlsxPicture(this.row, this.image, this.width, this.height);
+  XlsxPicture(this.row, this.image, this.width, this.height, {this.x = 0});
   final int row;
+  final double x;
   final ReportImage image;
   final double width;
   final double height;
@@ -206,11 +207,12 @@ List<int> embedXlsxPictures(
     // İki hücreli bağlantı (Excel'in kendi yazdığı biçim): sağ alt köşe de
     // hücre + kayma olarak verilir. Sütun genişliği ve satır yüksekliği
     // piksel olarak varsayılır (Excel varsayılanı satır = 20 px).
-    final (toCol, toColOff) = _cellAt(p.width, colPx);
+    final (fromCol, fromColOff) = _cellAt(p.x, colPx);
+    final (toCol, toColOff) = _cellAt(p.x + p.width, colPx);
     final (toRow, toRowOff) = _cellAt(p.height, List.filled(1, rowPx));
     anchors.write(
       '<xdr:twoCellAnchor editAs="oneCell">'
-      '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff>'
+      '<xdr:from><xdr:col>$fromCol</xdr:col><xdr:colOff>${emu(fromColOff)}</xdr:colOff>'
       '<xdr:row>${p.row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
       '<xdr:to><xdr:col>$toCol</xdr:col><xdr:colOff>${emu(toColOff)}</xdr:colOff>'
       '<xdr:row>${p.row + toRow}</xdr:row><xdr:rowOff>${emu(toRowOff)}</xdr:rowOff></xdr:to>'

@@ -77,7 +77,12 @@ class _JobViewPageState extends State<JobViewPage> {
         actions: [
           if (job != null)
             OutputButton(
-              report: () async => jobReport(job, _revisions, _files),
+              report: () async => jobReport(
+                job,
+                _revisions,
+                _files,
+                images: await loadReportImages(_files),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -273,7 +278,9 @@ class _JobViewPageState extends State<JobViewPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('Alınan${x.note.isEmpty ? '' : ' (${x.note})'}'),
+                      child: Text(
+                        'Alınan${x.note.isEmpty ? '' : ' (${x.note})'}',
+                      ),
                     ),
                     Text('- ${fmtMoney(x.amount, cur)}'),
                   ],

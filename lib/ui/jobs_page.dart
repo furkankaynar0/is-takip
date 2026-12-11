@@ -103,7 +103,8 @@ class _JobsPageState extends State<JobsPage> {
       (a, b) =>
           a.description.toLowerCase().compareTo(b.description.toLowerCase()),
       (a, b) => a.receivedAt.compareTo(b.receivedAt),
-      (a, b) => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
+      (a, b) =>
+          (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
       (a, b) => JobStatus.all
           .indexOf(a.status)
           .compareTo(JobStatus.all.indexOf(b.status)),
@@ -133,7 +134,10 @@ class _JobsPageState extends State<JobsPage> {
     final list = _visible;
     if (list.isEmpty) return showSnack(context, 'Dışa aktarılacak iş yok.');
     try {
-      final path = await saveXlsx(widget.status != null ? 'isler_${widget.title}' : 'isler', [jobsSheet(list)]);
+      final path = await saveXlsx(
+        widget.status != null ? 'isler_${widget.title}' : 'isler',
+        [jobsSheet(list)],
+      );
       if (path != null && mounted) {
         showSnack(context, '${list.length} iş Excel dosyasına aktarıldı.');
       }
@@ -147,19 +151,15 @@ class _JobsPageState extends State<JobsPage> {
     final wide = isWide(context);
     final visible = _visible;
     return Scaffold(
-      appBar: pageAppBar(
-        context,
-        widget.title,
-        onExport: _export,
-      ),
+      appBar: pageAppBar(context, widget.title, onExport: _export),
       floatingActionButton: widget.status != null
           ? null
           : FloatingActionButton.extended(
-        heroTag: 'job',
-        onPressed: () => _openJob(null),
-        icon: const Icon(Icons.add),
-        label: const Text('Yeni iş'),
-      ),
+              heroTag: 'job',
+              onPressed: () => _openJob(null),
+              icon: const Icon(Icons.add),
+              label: const Text('Yeni iş'),
+            ),
       body: Column(
         children: [
           _filterBar(wide),
@@ -230,7 +230,10 @@ class _JobsPageState extends State<JobsPage> {
               children: [
                 Expanded(child: search),
                 const SizedBox(width: 16),
-                if (widget.status == null) ...[status, const SizedBox(width: 16)],
+                if (widget.status == null) ...[
+                  status,
+                  const SizedBox(width: 16),
+                ],
                 assignee,
                 const SizedBox(width: 16),
                 count,
@@ -280,7 +283,10 @@ class _JobsPageState extends State<JobsPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (j.priority) ...[const PriorityChip(), const SizedBox(width: 6)],
+              if (j.priority) ...[
+                const PriorityChip(),
+                const SizedBox(width: 6),
+              ],
               StatusChip(j.status),
             ],
           ),

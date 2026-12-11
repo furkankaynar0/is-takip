@@ -146,9 +146,8 @@ class SettingsMenu extends StatelessWidget {
       onSelected: (v) async {
         switch (v) {
           case 'settings':
-            await Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsPage()),
-            );
+            await Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsPage()));
           case 'trash':
             await Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const TrashPage()));

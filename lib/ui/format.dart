@@ -72,7 +72,11 @@ class PriorityChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.priority_high, size: 13, color: dark ? Colors.black : Colors.white),
+          Icon(
+            Icons.priority_high,
+            size: 13,
+            color: dark ? Colors.black : Colors.white,
+          ),
           Text(
             'Öncelikli',
             style: TextStyle(

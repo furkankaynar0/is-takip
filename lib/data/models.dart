@@ -85,9 +85,9 @@ class Payment {
 
   Map<String, dynamic> toMap() => {'note': note, 'amount': amount};
   factory Payment.fromMap(Map m) => Payment(
-        note: (m['note'] ?? '') as String,
-        amount: (m['amount'] as num?)?.toDouble(),
-      );
+    note: (m['note'] ?? '') as String,
+    amount: (m['amount'] as num?)?.toDouble(),
+  );
 }
 
 /// İş kaydı. Müşteri bilgisi cari kaydından gelir; cari henüz yokken ya da

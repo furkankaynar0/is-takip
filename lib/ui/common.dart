@@ -253,6 +253,8 @@ DataTable styledTable(
   required List<DataRow> rows,
   int? sortColumnIndex,
   bool sortAscending = true,
+  bool checkboxes = false,
+  ValueSetter<bool?>? onSelectAll,
 }) {
   final theme = Theme.of(context);
   return DataTable(
@@ -262,7 +264,8 @@ DataTable styledTable(
       theme.colorScheme.primaryContainer.withValues(alpha: 0.6),
     ),
     columnSpacing: 20,
-    showCheckboxColumn: false,
+    showCheckboxColumn: checkboxes,
+    onSelectAll: onSelectAll,
     dataRowMinHeight: 40,
     dataRowMaxHeight: 56,
     border: TableBorder(

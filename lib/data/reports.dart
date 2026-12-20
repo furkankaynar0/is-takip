@@ -155,16 +155,91 @@ Report jobReport(
   );
 }
 
-Report customerReport(Customer c, List<Job> jobs) {
+/// Bir işin çıktıda gereken her şeyi: revizyonları, dosyaları, fotoğrafları.
+class JobDetail {
+  JobDetail(this.job, this.revisions, this.files, this.images);
+  final Job job;
+  final List<Revision> revisions;
+  final List<Attachment> files;
+  final List<ReportImage> images;
+}
+
+String _jobHeading(Job j) => [
+  if (j.customerNo.isNotEmpty) j.customerNo,
+  j.customerName.isEmpty ? '(isimsiz)' : j.customerName,
+  if (j.description.isNotEmpty) j.description,
+].join(' · ');
+
+/// Bir işin bölümleri; çok işli çıktılarda iş başlığıyla tek blokta.
+List<ReportSection> _jobDetailSections(JobDetail d, String heading) {
+  final secs = jobReport(
+    d.job,
+    d.revisions,
+    d.files,
+    images: d.images,
+  ).sections;
+  final info = [
+    for (final s in secs.take(2))
+      if (s is InfoSection) ...s.pairs,
+  ];
+  return [InfoSection(heading, info), ...secs.skip(2)];
+}
+
+TableSection _jobsTable(String title, List<Job> jobs) => TableSection(
+  title,
+  const [
+    'Cari No',
+    'Müşteri',
+    'İş tanımı',
+    'Geliş',
+    'Teslim',
+    'Durum',
+    'Ücret',
+  ],
+  [
+    for (final j in jobs)
+      [
+        j.customerNo,
+        j.customerName,
+        j.description,
+        _date(j.receivedAt),
+        _date(j.dueAt),
+        j.status,
+        _m(j.price, j.currency),
+      ],
+  ],
+  flex: const [2, 4, 6, 2, 2, 2, 3],
+);
+
+/// Bir sekmedeki (ya da seçilen) işlerin çıktısı: önce özet liste, sonra
+/// her iş kendi revizyonları ve fotoğraflarıyla.
+Report jobsReport(String tab, List<JobDetail> list) {
+  final n = list.length;
+  return Report('İş Listesi - $tab', _fileSafe('isler_$tab'), [
+    _jobsTable('$tab ($n iş)', [for (final d in list) d.job]),
+    for (var i = 0; i < n; i++)
+      ..._jobDetailSections(
+        list[i],
+        'İş ${i + 1}/$n · ${_jobHeading(list[i].job)}',
+      ),
+  ]);
+}
+
+List<ReportSection> _customerSections(
+  Customer c,
+  List<JobDetail> jobs, {
+  String? heading,
+}) {
   // Para birimlerine göre ayrı toplam.
   final totals = <String, double>{};
-  for (final j in jobs) {
+  for (final d in jobs) {
+    final j = d.job;
     if (j.price != null) {
       totals[j.currency] = (totals[j.currency] ?? 0) + j.price!;
     }
   }
-  return Report('Cari İş Dökümü', _fileSafe('cari_${c.no}_${c.name}'), [
-    InfoSection('Cari', [
+  return [
+    InfoSection(heading ?? 'Cari', [
       ('Cari No', c.no),
       ('Ad / Ünvan', c.name),
       ('Adres', c.address),
@@ -173,13 +248,13 @@ Report customerReport(Customer c, List<Job> jobs) {
       'İşler (${jobs.length})',
       const ['Geliş', 'İş tanımı', 'Teslim', 'Durum', 'Ücret'],
       [
-        for (final j in jobs)
+        for (final d in jobs)
           [
-            _date(j.receivedAt),
-            j.description,
-            _date(j.dueAt),
-            j.status,
-            _m(j.price, j.currency),
+            _date(d.job.receivedAt),
+            d.job.description,
+            _date(d.job.dueAt),
+            d.job.status,
+            _m(d.job.price, d.job.currency),
           ],
         for (final c in Currency.all)
           if (totals.containsKey(c))
@@ -187,8 +262,27 @@ Report customerReport(Customer c, List<Job> jobs) {
       ],
       flex: const [2, 6, 2, 2, 2],
     ),
-  ]);
+    for (var i = 0; i < jobs.length; i++)
+      ..._jobDetailSections(
+        jobs[i],
+        'İş ${i + 1}/${jobs.length} · ${_jobHeading(jobs[i].job)}',
+      ),
+  ];
 }
+
+/// Tek carinin dökümü: işleri, her işin revizyonları ve fotoğraflarıyla.
+Report customerReport(Customer c, List<JobDetail> jobs) => Report(
+  'Cari İş Dökümü',
+  _fileSafe('cari_${c.no}_${c.name}'),
+  _customerSections(c, jobs),
+);
+
+/// Birden çok carinin dökümü (Cari sekmesi).
+Report customersReport(List<(Customer, List<JobDetail>)> list) =>
+    Report('Cari Dökümü', _fileSafe('cariler'), [
+      for (final (c, jobs) in list)
+        ..._customerSections(c, jobs, heading: 'Cari ${c.no} · ${c.name}'),
+    ]);
 
 // ---------------- PDF ----------------
 

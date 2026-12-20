@@ -7,6 +7,7 @@ import 'format.dart';
 import 'job_form_page.dart';
 import 'job_view_page.dart';
 import 'output.dart';
+import 'selection.dart';
 import '../data/reports.dart';
 
 /// Cari (müşteri) ekleme / düzenleme. Kaydedilen cariyi geri döndürür.
@@ -104,8 +105,10 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
           if (!_isNew)
             OutputButton(
               label: 'Cari iş dökümü',
-              report: () async =>
-                  customerReport(_c, await services.repo.jobsOfCustomer(_c.id)),
+              report: () async => customerReport(
+                _c,
+                await loadJobDetails(await services.repo.jobsOfCustomer(_c.id)),
+              ),
             ),
           if (!_isNew)
             IconButton(

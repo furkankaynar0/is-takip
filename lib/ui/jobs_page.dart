@@ -9,6 +9,9 @@ import 'format.dart';
 import 'inline_edit.dart';
 import 'job_form_page.dart';
 import 'job_view_page.dart';
+import 'output.dart';
+import 'selection.dart';
+import '../data/reports.dart';
 
 const _allFilter = 'Tümü';
 const _openFilter = 'Açık işler';
@@ -34,6 +37,29 @@ class _JobsPageState extends State<JobsPage> {
   String? _assigneeFilter;
   int _sortColumn = 3; // geliş tarihi
   bool _sortAsc = false;
+
+  /// Seçili işlerin kimlikleri (toplu silme ve çıktı için).
+  final Set<String> _sel = {};
+  bool get _selecting => _sel.isNotEmpty;
+
+  void _toggle(Job j) => setState(() {
+    if (!_sel.remove(j.id)) _sel.add(j.id);
+  });
+
+  Future<Report?> _report(List<Job> jobs) async {
+    if (jobs.isEmpty) {
+      showSnack(context, 'Çıktı alınacak iş yok.');
+      return null;
+    }
+    return jobsReport(widget.title, await loadJobDetails(jobs));
+  }
+
+  Future<void> _deleteSelected(List<Job> selected) async {
+    final ok = await confirmDelete(context, [
+      for (final j in selected) j.rec,
+    ], noun: 'iş');
+    if (ok && mounted) setState(_sel.clear);
+  }
 
   @override
   void initState() {
@@ -103,7 +129,8 @@ class _JobsPageState extends State<JobsPage> {
       (a, b) =>
           a.description.toLowerCase().compareTo(b.description.toLowerCase()),
       (a, b) => a.receivedAt.compareTo(b.receivedAt),
-      (a, b) => (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
+      (a, b) =>
+          (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
       (a, b) => JobStatus.all
           .indexOf(a.status)
           .compareTo(JobStatus.all.indexOf(b.status)),
@@ -133,7 +160,10 @@ class _JobsPageState extends State<JobsPage> {
     final list = _visible;
     if (list.isEmpty) return showSnack(context, 'Dışa aktarılacak iş yok.');
     try {
-      final path = await saveXlsx(widget.status != null ? 'isler_${widget.title}' : 'isler', [jobsSheet(list)]);
+      final path = await saveXlsx(
+        widget.status != null ? 'isler_${widget.title}' : 'isler',
+        [jobsSheet(list)],
+      );
       if (path != null && mounted) {
         showSnack(context, '${list.length} iş Excel dosyasına aktarıldı.');
       }
@@ -146,20 +176,44 @@ class _JobsPageState extends State<JobsPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final visible = _visible;
-    return Scaffold(
-      appBar: pageAppBar(
-        context,
-        widget.title,
-        onExport: _export,
-      ),
-      floatingActionButton: widget.status != null
+    // Görünmeyen (filtrelenmiş/silinmiş) işler seçimde kalmasın.
+    final visibleIds = {for (final j in visible) j.id};
+    _sel.retainWhere(visibleIds.contains);
+    final selected = [
+      for (final j in visible)
+        if (_sel.contains(j.id)) j,
+    ];
+    final scaffold = Scaffold(
+      appBar: _selecting
+          ? selectionAppBar(
+              context,
+              selected: selected.length,
+              total: visible.length,
+              noun: 'iş',
+              onClear: () => setState(_sel.clear),
+              onSelectAll: () => setState(() => _sel.addAll(visibleIds)),
+              onDelete: () => _deleteSelected(selected),
+              report: () => _report(selected),
+            )
+          : pageAppBar(
+              context,
+              widget.title,
+              onExport: _export,
+              extra: [
+                OutputButton(
+                  label: 'Çıktı al (PDF / Excel / Word)',
+                  report: () => _report(visible),
+                ),
+              ],
+            ),
+      floatingActionButton: widget.status != null || _selecting
           ? null
           : FloatingActionButton.extended(
-        heroTag: 'job',
-        onPressed: () => _openJob(null),
-        icon: const Icon(Icons.add),
-        label: const Text('Yeni iş'),
-      ),
+              heroTag: 'job',
+              onPressed: () => _openJob(null),
+              icon: const Icon(Icons.add),
+              label: const Text('Yeni iş'),
+            ),
       body: Column(
         children: [
           _filterBar(wide),
@@ -188,6 +242,14 @@ class _JobsPageState extends State<JobsPage> {
           ),
         ],
       ),
+    );
+    // Telefonda geri tuşu önce seçimi kapatır.
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_sel.clear);
+      },
+      child: scaffold,
     );
   }
 
@@ -230,7 +292,10 @@ class _JobsPageState extends State<JobsPage> {
               children: [
                 Expanded(child: search),
                 const SizedBox(width: 16),
-                if (widget.status == null) ...[status, const SizedBox(width: 16)],
+                if (widget.status == null) ...[
+                  status,
+                  const SizedBox(width: 16),
+                ],
                 assignee,
                 const SizedBox(width: 16),
                 count,
@@ -266,7 +331,19 @@ class _JobsPageState extends State<JobsPage> {
         final j = jobs[i];
         final theme = Theme.of(context);
         return ListTile(
-          onTap: () => _openJob(j),
+          // Basılı tutunca seçim başlar; seçim varken dokunmak seçer.
+          onTap: () => _selecting ? _toggle(j) : _openJob(j),
+          onLongPress: () => _toggle(j),
+          selected: _sel.contains(j.id),
+          selectedTileColor: theme.colorScheme.secondaryContainer.withValues(
+            alpha: 0.5,
+          ),
+          leading: _selecting
+              ? Checkbox(
+                  value: _sel.contains(j.id),
+                  onChanged: (_) => _toggle(j),
+                )
+              : null,
           title: Row(
             children: [
               if (j.customerNo.isNotEmpty) ...[
@@ -280,7 +357,10 @@ class _JobsPageState extends State<JobsPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (j.priority) ...[const PriorityChip(), const SizedBox(width: 6)],
+              if (j.priority) ...[
+                const PriorityChip(),
+                const SizedBox(width: 6),
+              ],
               StatusChip(j.status),
             ],
           ),
@@ -372,6 +452,14 @@ class _JobsPageState extends State<JobsPage> {
         context,
         sortColumnIndex: _sortColumn,
         sortAscending: _sortAsc,
+        checkboxes: true,
+        onSelectAll: (v) => setState(() {
+          if (v ?? false) {
+            _sel.addAll(jobs.map((j) => j.id));
+          } else {
+            _sel.clear();
+          }
+        }),
         columns: [
           col('Cari No'),
           col('Müşteri'),
@@ -391,6 +479,8 @@ class _JobsPageState extends State<JobsPage> {
         rows: [
           for (final j in jobs)
             DataRow(
+              selected: _sel.contains(j.id),
+              onSelectChanged: (_) => _toggle(j),
               cells: [
                 cell(j, null, Text(j.customerNo)),
                 cell(j, null, Text(j.customerName)),

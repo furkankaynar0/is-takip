@@ -311,7 +311,12 @@ class _JobFormPageState extends State<JobFormPage> {
       if (!await _save(stay: true)) return null;
     }
     _applyFields();
-    return jobReport(_job, _revisions, _files);
+    return jobReport(
+      _job,
+      _revisions,
+      _files,
+      images: await loadReportImages(_files),
+    );
   }
 
   Future<void> _openFile(Attachment f) => openAttachment(context, f);
@@ -767,13 +772,24 @@ class _JobFormPageState extends State<JobFormPage> {
     );
   }
 
-  Widget _sumRow(String label, String value, ColorScheme cs, {bool big = false}) {
+  Widget _sumRow(
+    String label,
+    String value,
+    ColorScheme cs, {
+    bool big = false,
+  }) {
     final st = TextStyle(
       fontWeight: big ? FontWeight.bold : FontWeight.w500,
       fontSize: big ? 18 : 14,
       color: cs.onPrimaryContainer,
     );
-    return Row(children: [Text(label, style: st), const Spacer(), Text(value, style: st)]);
+    return Row(
+      children: [
+        Text(label, style: st),
+        const Spacer(),
+        Text(value, style: st),
+      ],
+    );
   }
 
   Widget _revisionsTab() {

@@ -9,6 +9,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'excel_export.dart';
 import 'models.dart';
 import 'record.dart';
+import 'report_images.dart';
+
+export 'report_images.dart' show ReportImage, loadReportImages;
 
 /// Çıktı biçimleri.
 enum ReportFormat {
@@ -46,6 +49,12 @@ class TableSection extends ReportSection {
   final List<int>? flex;
 }
 
+/// Fotoğraflar: her biri adıyla birlikte görüntü olarak basılır.
+class ImageSection extends ReportSection {
+  ImageSection(super.title, this.images);
+  final List<ReportImage> images;
+}
+
 const companyName = 'Deniz Makina Kalıp';
 final _d = DateFormat('dd.MM.yyyy', 'tr_TR');
 final _dt = DateFormat('dd.MM.yyyy HH:mm', 'tr_TR');
@@ -64,7 +73,19 @@ String _q(double? v) => v == null
 
 String _fileSafe(String s) => safeFileName(s.replaceAll(' ', '_'));
 
-Report jobReport(Job j, List<Revision> revisions, List<Attachment> files) {
+/// [images]: [loadReportImages] ile hazırlanmış fotoğraflar. Bunlar çıktıda
+/// görüntü olarak yer alır; diğer ekler dosya adıyla listelenir.
+Report jobReport(
+  Job j,
+  List<Revision> revisions,
+  List<Attachment> files, {
+  List<ReportImage> images = const [],
+}) {
+  final shown = {for (final im in images) im.fileId};
+  final others = [
+    for (final f in files)
+      if (!shown.contains(f.id)) f,
+  ];
   return Report(
     'İş Formu',
     _fileSafe(
@@ -121,28 +142,104 @@ Report jobReport(Job j, List<Revision> revisions, List<Attachment> files) {
           ],
           flex: const [1, 2, 6, 2],
         ),
-      if (files.isNotEmpty)
+      if (others.isNotEmpty)
         TableSection(
           'Ekli dosyalar',
           const ['Dosya adı'],
           [
-            for (final f in files) [f.name],
+            for (final f in others) [f.name],
           ],
         ),
+      if (images.isNotEmpty) ImageSection('Fotoğraflar', images),
     ],
   );
 }
 
-Report customerReport(Customer c, List<Job> jobs) {
+/// Bir işin çıktıda gereken her şeyi: revizyonları, dosyaları, fotoğrafları.
+class JobDetail {
+  JobDetail(this.job, this.revisions, this.files, this.images);
+  final Job job;
+  final List<Revision> revisions;
+  final List<Attachment> files;
+  final List<ReportImage> images;
+}
+
+String _jobHeading(Job j) => [
+  if (j.customerNo.isNotEmpty) j.customerNo,
+  j.customerName.isEmpty ? '(isimsiz)' : j.customerName,
+  if (j.description.isNotEmpty) j.description,
+].join(' · ');
+
+/// Bir işin bölümleri; çok işli çıktılarda iş başlığıyla tek blokta.
+List<ReportSection> _jobDetailSections(JobDetail d, String heading) {
+  final secs = jobReport(
+    d.job,
+    d.revisions,
+    d.files,
+    images: d.images,
+  ).sections;
+  final info = [
+    for (final s in secs.take(2))
+      if (s is InfoSection) ...s.pairs,
+  ];
+  return [InfoSection(heading, info), ...secs.skip(2)];
+}
+
+TableSection _jobsTable(String title, List<Job> jobs) => TableSection(
+  title,
+  const [
+    'Cari No',
+    'Müşteri',
+    'İş tanımı',
+    'Geliş',
+    'Teslim',
+    'Durum',
+    'Ücret',
+  ],
+  [
+    for (final j in jobs)
+      [
+        j.customerNo,
+        j.customerName,
+        j.description,
+        _date(j.receivedAt),
+        _date(j.dueAt),
+        j.status,
+        _m(j.price, j.currency),
+      ],
+  ],
+  flex: const [2, 4, 6, 2, 2, 2, 3],
+);
+
+/// Bir sekmedeki (ya da seçilen) işlerin çıktısı: önce özet liste, sonra
+/// her iş kendi revizyonları ve fotoğraflarıyla.
+Report jobsReport(String tab, List<JobDetail> list) {
+  final n = list.length;
+  return Report('İş Listesi - $tab', _fileSafe('isler_$tab'), [
+    _jobsTable('$tab ($n iş)', [for (final d in list) d.job]),
+    for (var i = 0; i < n; i++)
+      ..._jobDetailSections(
+        list[i],
+        'İş ${i + 1}/$n · ${_jobHeading(list[i].job)}',
+      ),
+  ]);
+}
+
+List<ReportSection> _customerSections(
+  Customer c,
+  List<JobDetail> jobs, {
+  String? heading,
+}) {
   // Para birimlerine göre ayrı toplam.
   final totals = <String, double>{};
-  for (final j in jobs) {
+  for (final d in jobs) {
+    final j = d.job;
     if (j.price != null) {
       totals[j.currency] = (totals[j.currency] ?? 0) + j.price!;
     }
   }
-  return Report('Cari İş Dökümü', _fileSafe('cari_${c.no}_${c.name}'), [
-    InfoSection('Cari', [
+  return [
+    InfoSection(heading ?? 'Cari', [
       ('Cari No', c.no),
       ('Ad / Ünvan', c.name),
       ('Adres', c.address),
@@ -151,13 +248,13 @@ Report customerReport(Customer c, List<Job> jobs) {
       'İşler (${jobs.length})',
       const ['Geliş', 'İş tanımı', 'Teslim', 'Durum', 'Ücret'],
       [
-        for (final j in jobs)
+        for (final d in jobs)
           [
-            _date(j.receivedAt),
-            j.description,
-            _date(j.dueAt),
-            j.status,
-            _m(j.price, j.currency),
+            _date(d.job.receivedAt),
+            d.job.description,
+            _date(d.job.dueAt),
+            d.job.status,
+            _m(d.job.price, d.job.currency),
           ],
         for (final c in Currency.all)
           if (totals.containsKey(c))
@@ -165,8 +262,27 @@ Report customerReport(Customer c, List<Job> jobs) {
       ],
       flex: const [2, 6, 2, 2, 2],
     ),
-  ]);
+    for (var i = 0; i < jobs.length; i++)
+      ..._jobDetailSections(
+        jobs[i],
+        'İş ${i + 1}/${jobs.length} · ${_jobHeading(jobs[i].job)}',
+      ),
+  ];
 }
+
+/// Tek carinin dökümü: işleri, her işin revizyonları ve fotoğraflarıyla.
+Report customerReport(Customer c, List<JobDetail> jobs) => Report(
+  'Cari İş Dökümü',
+  _fileSafe('cari_${c.no}_${c.name}'),
+  _customerSections(c, jobs),
+);
+
+/// Birden çok carinin dökümü (Cari sekmesi).
+Report customersReport(List<(Customer, List<JobDetail>)> list) =>
+    Report('Cari Dökümü', _fileSafe('cariler'), [
+      for (final (c, jobs) in list)
+        ..._customerSections(c, jobs, heading: 'Cari ${c.no} · ${c.name}'),
+    ]);
 
 // ---------------- PDF ----------------
 
@@ -237,78 +353,89 @@ Future<Uint8List> renderPdf(
             ),
           ),
           pw.SizedBox(height: 6),
-          switch (s) {
-            InfoSection(:final pairs) => pw.Table(
-              columnWidths: const {
-                0: pw.FixedColumnWidth(110),
-                1: pw.FlexColumnWidth(),
-              },
-              border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-              children: [
-                for (final (k, v) in pairs)
-                  pw.TableRow(
-                    children: [
-                      pw.Container(
-                        color: light,
-                        padding: const pw.EdgeInsets.all(5),
-                        child: pw.Text(
-                          k,
-                          style: pw.TextStyle(
-                            fontWeight: pw.FontWeight.bold,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.all(5),
-                        child: pw.Text(
-                          v,
-                          style: const pw.TextStyle(fontSize: 10),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            TableSection(:final headers, :final rows, :final flex) => pw.Table(
-              columnWidths: {
-                for (var i = 0; i < headers.length; i++)
-                  i: pw.FlexColumnWidth((flex?[i] ?? 1).toDouble()),
-              },
-              border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-              children: [
-                pw.TableRow(
-                  decoration: const pw.BoxDecoration(color: light),
-                  children: [
-                    for (final h in headers)
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.all(5),
-                        child: pw.Text(
-                          h,
-                          style: pw.TextStyle(
-                            fontWeight: pw.FontWeight.bold,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                  ],
+          if (s is ImageSection)
+            ..._pdfImageRows(s.images)
+          else
+            switch (s) {
+              InfoSection(:final pairs) => pw.Table(
+                columnWidths: const {
+                  0: pw.FixedColumnWidth(110),
+                  1: pw.FlexColumnWidth(),
+                },
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey400,
+                  width: 0.5,
                 ),
-                for (final row in rows)
-                  pw.TableRow(
-                    children: [
-                      for (final c in row)
+                children: [
+                  for (final (k, v) in pairs)
+                    pw.TableRow(
+                      children: [
+                        pw.Container(
+                          color: light,
+                          padding: const pw.EdgeInsets.all(5),
+                          child: pw.Text(
+                            k,
+                            style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(5),
                           child: pw.Text(
-                            c,
-                            style: const pw.TextStyle(fontSize: 9),
+                            v,
+                            style: const pw.TextStyle(fontSize: 10),
                           ),
                         ),
-                    ],
+                      ],
+                    ),
+                ],
+              ),
+              TableSection(:final headers, :final rows, :final flex) =>
+                pw.Table(
+                  columnWidths: {
+                    for (var i = 0; i < headers.length; i++)
+                      i: pw.FlexColumnWidth((flex?[i] ?? 1).toDouble()),
+                  },
+                  border: pw.TableBorder.all(
+                    color: PdfColors.grey400,
+                    width: 0.5,
                   ),
-              ],
-            ),
-          },
+                  children: [
+                    pw.TableRow(
+                      decoration: const pw.BoxDecoration(color: light),
+                      children: [
+                        for (final h in headers)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(5),
+                            child: pw.Text(
+                              h,
+                              style: pw.TextStyle(
+                                fontWeight: pw.FontWeight.bold,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    for (final row in rows)
+                      pw.TableRow(
+                        children: [
+                          for (final c in row)
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.all(5),
+                              child: pw.Text(
+                                c,
+                                style: const pw.TextStyle(fontSize: 9),
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ImageSection() => pw.SizedBox(),
+            },
         ],
       ],
     ),
@@ -316,9 +443,66 @@ Future<Uint8List> renderPdf(
   return doc.save();
 }
 
+/// Küçük fotoğraflar yan yana, satırda [_perRow] tane; her biri altında adı.
+/// Her satır ayrı öğe ki sayfa sonunda bölünebilsin.
+const _perRow = 4;
+
+List<pw.Widget> _pdfImageRows(List<ReportImage> images) {
+  const gap = 8.0, cellW = (531 - gap * (_perRow - 1)) / _perRow;
+  const box = cellW - 10;
+  return [
+    for (var i = 0; i < images.length; i += _perRow)
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: gap),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            for (var k = i; k < i + _perRow && k < images.length; k++) ...[
+              if (k > i) pw.SizedBox(width: gap),
+              pw.Container(
+                width: cellW,
+                padding: const pw.EdgeInsets.all(4),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
+                ),
+                child: pw.Column(
+                  children: [
+                    pw.SizedBox(
+                      width: box,
+                      height: box,
+                      child: pw.Center(
+                        child: pw.Image(
+                          pw.MemoryImage(images[k].jpeg),
+                          fit: pw.BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    pw.SizedBox(height: 3),
+                    pw.Text(
+                      images[k].name,
+                      style: const pw.TextStyle(fontSize: 7),
+                      maxLines: 1,
+                      overflow: pw.TextOverflow.clip,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+  ];
+}
+
 // ---------------- Excel ----------------
 
+const _xlsxBox = 105.0, _xlsxRowPx = 20.0;
+const _xlsxWidths = <double>[18, 40, 16, 16, 16];
+// Excel'de genişlik karakter sayısıdır; ≈ 7 px/karakter + 5 px.
+final _xlsxColPx = [for (final w in _xlsxWidths) w * 7 + 5];
+
 List<int> renderXlsx(Report r) {
+  final pics = <XlsxPicture>[];
   final rows = <List<Object?>>[
     [companyName, r.title],
     [],
@@ -333,23 +517,66 @@ List<int> renderXlsx(Report r) {
       case TableSection(:final headers, rows: final data):
         rows.add(headers);
         rows.addAll(data);
+      case ImageSection(:final images):
+        // Her sütuna bir küçük fotoğraf (ortalanmış), altında adı.
+        final perRow = _xlsxColPx.length;
+        for (var i = 0; i < images.length; i += perRow) {
+          // buildXlsx ilk satırı başlıklara ayırdığı için +1.
+          final top = rows.length + 1;
+          var x = 0.0;
+          final names = <String>[];
+          for (var c = 0; c < perRow; c++) {
+            final k = i + c;
+            if (k < images.length) {
+              final (w, h) = images[k].fit(_xlsxBox, _xlsxBox);
+              final colW = _xlsxColPx[c];
+              pics.add(
+                XlsxPicture(top, images[k], w, h, x: x + (colW - w) / 2),
+              );
+              names.add(images[k].name);
+            }
+            x += _xlsxColPx[c];
+          }
+          // Fotoğrafların kapladığı satırları boş bırak, sonra adlar.
+          final skip = (_xlsxBox / _xlsxRowPx).ceil();
+          for (var j = 0; j < skip; j++) {
+            rows.add([]);
+          }
+          rows.add(names);
+        }
     }
     rows.add([]);
   }
   rows.add(['Oluşturma', _dt.format(DateTime.now())]);
-  return buildXlsx([
-    SheetSpec(r.title, const [], rows, widths: const [18, 40, 16, 16, 16]),
+  final xlsx = buildXlsx([
+    SheetSpec(r.title, const [], rows, widths: _xlsxWidths),
   ]);
+  return embedXlsxPictures(xlsx, pics, colPx: _xlsxColPx, rowPx: _xlsxRowPx);
 }
 
 // ---------------- Word (.docx) ----------------
 
 List<int> renderDocx(Report r) {
-  String esc(String s) => s
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;');
+  const esc = xmlEsc;
+  final media = <List<int>>[];
+  // Küçük satır içi resim: en fazla 3,6 x 3,6 cm.
+  String picture(ReportImage im) {
+    media.add(im.jpeg);
+    final n = media.length;
+    final (w, h) = im.fit(136, 136); // 96 dpi'de ≈ 3,6 cm
+    final cx = emu(w), cy = emu(h);
+    return '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr>'
+        '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+        '<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$n" name="Resim $n"/>'
+        '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+        '<pic:pic><pic:nvPicPr><pic:cNvPr id="$n" name="${esc(im.name)}"/><pic:cNvPicPr/></pic:nvPicPr>'
+        '<pic:blipFill><a:blip r:embed="rIdResim$n"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+        '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+  }
+
   String run(String t, {bool bold = false, int size = 20, String? color}) =>
       '<w:r><w:rPr>${bold ? '<w:b/>' : ''}'
       '${color != null ? '<w:color w:val="$color"/>' : ''}'
@@ -402,13 +629,32 @@ List<int> renderDocx(Report r) {
               '<w:tr>${row.map((c) => cell(c)).join()}</w:tr>',
           ]),
         );
+      case ImageSection(:final images):
+        // Kenarlıksız tablo: satırda 4 fotoğraf, her birinin altında adı.
+        const per = 4, colW = 9906 ~/ per;
+        String imgCell(ReportImage? im) =>
+            '<w:tc><w:tcPr><w:tcW w:w="$colW" w:type="dxa"/></w:tcPr>'
+            '${im == null ? para('', after: 0) : '${picture(im)}<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr>${run(im.name, size: 14, color: '666666')}</w:p>'}'
+            '</w:tc>';
+        body.write(
+          '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'
+          '<w:tblLayout w:type="fixed"/></w:tblPr>'
+          '<w:tblGrid>${'<w:gridCol w:w="$colW"/>' * per}</w:tblGrid>'
+          '${[
+            for (var i = 0; i < images.length; i += per) '<w:tr>${[for (var k = i; k < i + per; k++) imgCell(k < images.length ? images[k] : null)].join()}</w:tr>',
+          ].join()}</w:tbl>',
+        );
     }
     body.write(para(''));
   }
 
   final documentXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+      'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
       '<w:body>$body<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
       '<w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" '
       'w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>';
@@ -417,6 +663,7 @@ List<int> renderDocx(Report r) {
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       '<Default Extension="xml" ContentType="application/xml"/>'
+      '<Default Extension="jpeg" ContentType="image/jpeg"/>'
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
       '</Types>';
   const rels =
@@ -434,5 +681,17 @@ List<int> renderDocx(Report r) {
   add('[Content_Types].xml', contentTypes);
   add('_rels/.rels', rels);
   add('word/document.xml', documentXml);
+  add(
+    'word/_rels/document.xml.rels',
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '${[for (var i = 1; i <= media.length; i++) '<Relationship Id="rIdResim$i" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/resim$i.jpeg"/>'].join()}'
+        '</Relationships>',
+  );
+  for (var i = 0; i < media.length; i++) {
+    archive.addFile(
+      ArchiveFile('word/media/resim${i + 1}.jpeg', media[i].length, media[i]),
+    );
+  }
   return ZipEncoder().encode(archive)!;
 }

@@ -379,9 +379,16 @@ void main() {
       ..applyCustomer(c)
       ..description = 'Kalıp tamiri'
       ..price = 1500;
+    final rev = Revision.create(j.id, 1)..description = 'İlk revizyon';
+    final d = JobDetail(j, [rev], [], []);
     for (final r in [
-      jobReport(j, [Revision.create(j.id, 1)..description = 'İlk'], []),
-      customerReport(c, [j]),
+      jobReport(j, [rev], []),
+      customerReport(c, [d]),
+      jobsReport('Tamamlandı', [d, d]),
+      customersReport([
+        (c, [d]),
+        (c, []),
+      ]),
     ]) {
       final pdf = await renderPdf(
         r,
@@ -394,6 +401,7 @@ void main() {
         docx.findFile('word/document.xml')!.content as List<int>,
       );
       expect(xml, contains('Şükrü Öztürk'));
+      expect(xml, contains('İlk revizyon'));
       expect(renderXlsx(r).length, greaterThan(1000));
     }
   });

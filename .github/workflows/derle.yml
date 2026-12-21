@@ -14,7 +14,21 @@ env:
   FLUTTER_VERSION: "3.50.1"
 
 jobs:
+  # Önce boş sürüm açılır; Android ve Windows dosyaları hazır oldukça eklenir.
+  surum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: DMK Takip 1.0.${{ github.run_number }}
+          body: |
+            **Android:** DMKTakip-Android.apk dosyasını telefona indirip aç. (Çok eski 32 bit telefonlar için: DMKTakip-Android-eski-telefonlar.apk)
+            **Windows:** DMKTakip-Kurulum.exe dosyasını indirip çalıştır.
+
   android:
+    needs: surum
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,14 +61,15 @@ jobs:
       # Modern (64 bit) telefonlar için daha küçük dosya
       - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
       - run: mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk DMKTakip-Android.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: |
-            DMKTakip-Android-eski-telefonlar.apk
-            DMKTakip-Android.apk
+      # Doğrudan sürüme yükle (GitHub'ın artifact kotası dolunca derleme
+      # bozulmasın diye ara depo kullanılmıyor).
+      - name: Sürüme yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0.${{ github.run_number }} DMKTakip-Android-eski-telefonlar.apk DMKTakip-Android.apk --clobber --repo ${{ github.repository }}
 
   windows:
+    needs: surum
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,26 +95,7 @@ jobs:
           }
           & $iscc "/DAppVersion=1.0.${{ github.run_number }}" installer\windows.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: build/installer/DMKTakip-Kurulum.exe
-
-  yayinla:
-    needs: [android, windows]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: DMK Takip 1.0.${{ github.run_number }}
-          body: |
-            **Android:** DMKTakip-Android.apk dosyasını telefona indirip aç. (Çok eski 32 bit telefonlar için: DMKTakip-Android-eski-telefonlar.apk)
-            **Windows:** DMKTakip-Kurulum.exe dosyasını indirip çalıştır.
-          files: |
-            DMKTakip-Android-eski-telefonlar.apk
-            DMKTakip-Android.apk
-            DMKTakip-Kurulum.exe
+      - name: Sürüme yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0.${{ github.run_number }} build/installer/DMKTakip-Kurulum.exe --clobber --repo ${{ github.repository }}

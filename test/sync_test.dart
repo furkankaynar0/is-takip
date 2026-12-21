@@ -406,6 +406,55 @@ void main() {
     }
   });
 
+  test(
+    'çok carili çıktıda her cari ayrı sayfa ve ayrı Excel sekmesi',
+    () async {
+      await initializeDateFormatting('tr_TR');
+      final a = Customer.create('2')..name = 'Ahmet';
+      final b = Customer.create('1')..name = 'Bora: Kalıp/Makina';
+      JobDetail det(Customer c, String desc) => JobDetail(
+        newJob('x')
+          ..applyCustomer(c)
+          ..description = desc,
+        [],
+        [],
+        [],
+      );
+      final r = jobsReport('İşler', [
+        det(a, 'a-iş-1'),
+        det(b, 'b-iş-1'),
+        det(a, 'a-iş-2'),
+      ]);
+      expect(r.pages.map((p) => p.name), ['1 Bora: Kalıp/Makina', '2 Ahmet']);
+      expect(r.pages[1].sections.whereType<InfoSection>().length, 3);
+
+      final docx = ZipDecoder().decodeBytes(renderDocx(r));
+      final xml = utf8.decode(
+        docx.findFile('word/document.xml')!.content as List<int>,
+      );
+      expect('w:type="page"'.allMatches(xml).length, 1);
+
+      final x = ZipDecoder().decodeBytes(renderXlsx(r));
+      final wb = utf8.decode(
+        x.findFile('xl/workbook.xml')!.content as List<int>,
+      );
+      expect(wb, contains('name="1 Bora Kalıp Makina"'));
+      expect(wb, contains('name="2 Ahmet"'));
+
+      final cr = customersReport([(a, []), (b, [])]);
+      expect(cr.pages.length, 2);
+      final pdf = await renderPdf(
+        cr,
+        font: File('assets/fonts/DejaVuSans.ttf').readAsBytesSync(),
+        bold: File('assets/fonts/DejaVuSans-Bold.ttf').readAsBytesSync(),
+      );
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(latin1.decode(pdf)).length,
+        2,
+      );
+    },
+  );
+
   test('ücret kalemleri toplanır, eski ücret tek kalem görünür', () {
     final j = newJob('x')
       ..currency = Currency.usd

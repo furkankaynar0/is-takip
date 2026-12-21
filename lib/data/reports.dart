@@ -24,11 +24,28 @@ enum ReportFormat {
   final String ext;
 }
 
-/// Biçimden bağımsız rapor: başlık, bilgi blokları ve tablolar.
+/// Biçimden bağımsız rapor: başlık ve sayfalar. Her sayfa (ör. her cari)
+/// PDF ve Word'de yeni sayfadan başlar, Excel'de ayrı sekme olur.
 class Report {
-  Report(this.title, this.fileBase, this.sections);
+  Report(this.title, this.fileBase, this.pages);
+
+  /// Tek sayfalık rapor (ör. tek iş formu).
+  Report.single(this.title, this.fileBase, List<ReportSection> sections)
+    : pages = [ReportPage(title, sections)];
+
   final String title;
   final String fileBase;
+  final List<ReportPage> pages;
+
+  List<ReportSection> get sections => [for (final p in pages) ...p.sections];
+}
+
+/// Raporun bir sayfası. [name] sayfa başlığı ve Excel sekmesinin adıdır;
+/// [heading] verilirse sayfanın en üstünde büyük yazılır.
+class ReportPage {
+  ReportPage(this.name, this.sections, {this.heading});
+  final String name;
+  final String? heading;
   final List<ReportSection> sections;
 }
 
@@ -86,7 +103,7 @@ Report jobReport(
     for (final f in files)
       if (!shown.contains(f.id)) f,
   ];
-  return Report(
+  return Report.single(
     'İş Formu',
     _fileSafe(
       'is_${j.customerNo.isEmpty ? '' : '${j.customerNo}_'}${j.customerName}',
@@ -185,50 +202,58 @@ List<ReportSection> _jobDetailSections(JobDetail d, String heading) {
   return [InfoSection(heading, info), ...secs.skip(2)];
 }
 
-TableSection _jobsTable(String title, List<Job> jobs) => TableSection(
-  title,
-  const [
-    'Cari No',
-    'Müşteri',
-    'İş tanımı',
-    'Geliş',
-    'Teslim',
-    'Durum',
-    'Ücret',
-  ],
-  [
-    for (final j in jobs)
-      [
-        j.customerNo,
-        j.customerName,
-        j.description,
-        _date(j.receivedAt),
-        _date(j.dueAt),
-        j.status,
-        _m(j.price, j.currency),
-      ],
-  ],
-  flex: const [2, 4, 6, 2, 2, 2, 3],
-);
+/// Carinin sayfa adı: "00030 CEYMAK".
+String _customerPageName(String no, String name) =>
+    [if (no.isNotEmpty) no, name.isEmpty ? '(isimsiz)' : name].join(' ');
 
-/// Bir sekmedeki (ya da seçilen) işlerin çıktısı: önce özet liste, sonra
-/// her iş kendi revizyonları ve fotoğraflarıyla.
+/// Bir sekmedeki (ya da seçilen) işlerin çıktısı: işler carilerine göre
+/// gruplanır, her cari kendi sayfasında (Excel'de kendi sekmesinde) olur.
 Report jobsReport(String tab, List<JobDetail> list) {
-  final n = list.length;
+  final groups = <String, List<JobDetail>>{};
+  for (final d in list) {
+    final j = d.job;
+    final key = j.customerId.isNotEmpty
+        ? j.customerId
+        : '${j.customerNo}\u0000${j.customerName}';
+    groups.putIfAbsent(key, () => []).add(d);
+  }
+  final sorted = groups.values.toList()
+    ..sort((a, b) => _customerOrder(a.first.job, b.first.job));
   return Report('İş Listesi - $tab', _fileSafe('isler_$tab'), [
-    _jobsTable('$tab ($n iş)', [for (final d in list) d.job]),
-    for (var i = 0; i < n; i++)
-      ..._jobDetailSections(
-        list[i],
-        'İş ${i + 1}/$n · ${_jobHeading(list[i].job)}',
-      ),
+    for (final jobs in sorted)
+      () {
+        final j = jobs.first.job;
+        final name = _customerPageName(j.customerNo, j.customerName);
+        return ReportPage(
+          name,
+          _customerSections(
+            j.customerNo,
+            j.customerName,
+            null,
+            jobs,
+            jobsTitle: '$tab (${jobs.length} iş)',
+          ),
+          heading: 'Cari: $name',
+        );
+      }(),
   ]);
 }
 
+int _customerOrder(Job a, Job b) {
+  final na = int.tryParse(a.customerNo), nb = int.tryParse(b.customerNo);
+  if (na != null && nb != null && na != nb) return na.compareTo(nb);
+  final c = a.customerNo.compareTo(b.customerNo);
+  return c != 0
+      ? c
+      : a.customerName.toLowerCase().compareTo(b.customerName.toLowerCase());
+}
+
 List<ReportSection> _customerSections(
-  Customer c,
+  String no,
+  String name,
+  String? address,
   List<JobDetail> jobs, {
-  String? heading,
+  String? jobsTitle,
 }) {
   // Para birimlerine göre ayrı toplam.
   final totals = <String, double>{};
@@ -239,13 +264,13 @@ List<ReportSection> _customerSections(
     }
   }
   return [
-    InfoSection(heading ?? 'Cari', [
-      ('Cari No', c.no),
-      ('Ad / Ünvan', c.name),
-      ('Adres', c.address),
+    InfoSection('Cari', [
+      ('Cari No', no),
+      ('Ad / Ünvan', name),
+      if (address != null) ('Adres', address),
     ]),
     TableSection(
-      'İşler (${jobs.length})',
+      jobsTitle ?? 'İşler (${jobs.length})',
       const ['Geliş', 'İş tanımı', 'Teslim', 'Durum', 'Ücret'],
       [
         for (final d in jobs)
@@ -270,19 +295,28 @@ List<ReportSection> _customerSections(
   ];
 }
 
+ReportPage _customerPage(Customer c, List<JobDetail> jobs) {
+  final name = _customerPageName(c.no, c.name);
+  return ReportPage(
+    name,
+    _customerSections(c.no, c.name, c.address, jobs),
+    heading: 'Cari: $name',
+  );
+}
+
 /// Tek carinin dökümü: işleri, her işin revizyonları ve fotoğraflarıyla.
 Report customerReport(Customer c, List<JobDetail> jobs) => Report(
   'Cari İş Dökümü',
   _fileSafe('cari_${c.no}_${c.name}'),
-  _customerSections(c, jobs),
+  [_customerPage(c, jobs)],
 );
 
-/// Birden çok carinin dökümü (Cari sekmesi).
-Report customersReport(List<(Customer, List<JobDetail>)> list) =>
-    Report('Cari Dökümü', _fileSafe('cariler'), [
-      for (final (c, jobs) in list)
-        ..._customerSections(c, jobs, heading: 'Cari ${c.no} · ${c.name}'),
-    ]);
+/// Birden çok carinin dökümü (Cari sekmesi): her cari ayrı sayfada.
+Report customersReport(List<(Customer, List<JobDetail>)> list) => Report(
+  'Cari Dökümü',
+  _fileSafe('cariler'),
+  [for (final (c, jobs) in list) _customerPage(c, jobs)],
+);
 
 // ---------------- PDF ----------------
 
@@ -299,147 +333,173 @@ Future<Uint8List> renderPdf(
   const brown = PdfColor.fromInt(0xFF6F4E37);
   const light = PdfColor.fromInt(0xFFEAD9C6);
   final doc = pw.Document(theme: theme, title: r.title, author: companyName);
-  doc.addPage(
-    pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(32),
-      header: (ctx) => pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 8),
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(color: brown, width: 1.5)),
+  final multi = r.pages.length > 1;
+  // Her sayfa (ör. her cari) ayrı MultiPage: yeni sayfadan başlar.
+  for (final page in r.pages) {
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        header: (ctx) => pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 8),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: brown, width: 1.5)),
+          ),
+          child: pw.Row(
+            children: [
+              if (logo != null) pw.Image(pw.MemoryImage(logo), height: 28),
+              if (logo != null) pw.SizedBox(width: 10),
+              pw.Text(
+                companyName,
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+              pw.Spacer(),
+              pw.Text(
+                multi ? '${r.title} · ${page.name}' : r.title,
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 13,
+                  color: brown,
+                ),
+              ),
+            ],
+          ),
         ),
-        child: pw.Row(
+        footer: (ctx) => pw.Row(
           children: [
-            if (logo != null) pw.Image(pw.MemoryImage(logo), height: 28),
-            if (logo != null) pw.SizedBox(width: 10),
             pw.Text(
-              companyName,
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13),
+              'Oluşturma: ${_dt.format(DateTime.now())}',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
             ),
             pw.Spacer(),
             pw.Text(
-              r.title,
-              style: pw.TextStyle(
-                fontWeight: pw.FontWeight.bold,
-                fontSize: 13,
-                color: brown,
-              ),
+              'Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
             ),
           ],
         ),
-      ),
-      footer: (ctx) => pw.Row(
-        children: [
-          pw.Text(
-            'Oluşturma: ${_dt.format(DateTime.now())}',
-            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
-          ),
-          pw.Spacer(),
-          pw.Text(
-            'Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}',
-            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
-          ),
-        ],
-      ),
-      build: (ctx) => [
-        for (final s in r.sections) ...[
-          pw.SizedBox(height: 14),
-          pw.Text(
-            s.title,
-            style: pw.TextStyle(
-              fontWeight: pw.FontWeight.bold,
-              fontSize: 12,
-              color: brown,
-            ),
-          ),
-          pw.SizedBox(height: 6),
-          if (s is ImageSection)
-            ..._pdfImageRows(s.images)
-          else
-            switch (s) {
-              InfoSection(:final pairs) => pw.Table(
-                columnWidths: const {
-                  0: pw.FixedColumnWidth(110),
-                  1: pw.FlexColumnWidth(),
-                },
-                border: pw.TableBorder.all(
-                  color: PdfColors.grey400,
-                  width: 0.5,
-                ),
-                children: [
-                  for (final (k, v) in pairs)
-                    pw.TableRow(
-                      children: [
-                        pw.Container(
-                          color: light,
-                          padding: const pw.EdgeInsets.all(5),
-                          child: pw.Text(
-                            k,
-                            style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                        pw.Padding(
-                          padding: const pw.EdgeInsets.all(5),
-                          child: pw.Text(
-                            v,
-                            style: const pw.TextStyle(fontSize: 10),
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
+        build: (ctx) => [
+          if (page.heading != null) ...[
+            pw.SizedBox(height: 10),
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
               ),
-              TableSection(:final headers, :final rows, :final flex) =>
-                pw.Table(
-                  columnWidths: {
-                    for (var i = 0; i < headers.length; i++)
-                      i: pw.FlexColumnWidth((flex?[i] ?? 1).toDouble()),
+              color: light,
+              child: pw.Text(
+                page.heading!,
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 16,
+                  color: brown,
+                ),
+              ),
+            ),
+          ],
+          for (final s in page.sections) ...[
+            pw.SizedBox(height: 14),
+            pw.Text(
+              s.title,
+              style: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                fontSize: 12,
+                color: brown,
+              ),
+            ),
+            pw.SizedBox(height: 6),
+            if (s is ImageSection)
+              ..._pdfImageRows(s.images)
+            else
+              switch (s) {
+                InfoSection(:final pairs) => pw.Table(
+                  columnWidths: const {
+                    0: pw.FixedColumnWidth(110),
+                    1: pw.FlexColumnWidth(),
                   },
                   border: pw.TableBorder.all(
                     color: PdfColors.grey400,
                     width: 0.5,
                   ),
                   children: [
-                    pw.TableRow(
-                      decoration: const pw.BoxDecoration(color: light),
-                      children: [
-                        for (final h in headers)
-                          pw.Padding(
+                    for (final (k, v) in pairs)
+                      pw.TableRow(
+                        children: [
+                          pw.Container(
+                            color: light,
                             padding: const pw.EdgeInsets.all(5),
                             child: pw.Text(
-                              h,
+                              k,
                               style: pw.TextStyle(
                                 fontWeight: pw.FontWeight.bold,
                                 fontSize: 10,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    for (final row in rows)
-                      pw.TableRow(
-                        children: [
-                          for (final c in row)
-                            pw.Padding(
-                              padding: const pw.EdgeInsets.all(5),
-                              child: pw.Text(
-                                c,
-                                style: const pw.TextStyle(fontSize: 9),
-                              ),
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(5),
+                            child: pw.Text(
+                              v,
+                              style: const pw.TextStyle(fontSize: 10),
                             ),
+                          ),
                         ],
                       ),
                   ],
                 ),
-              ImageSection() => pw.SizedBox(),
-            },
+                TableSection(:final headers, :final rows, :final flex) =>
+                  pw.Table(
+                    columnWidths: {
+                      for (var i = 0; i < headers.length; i++)
+                        i: pw.FlexColumnWidth((flex?[i] ?? 1).toDouble()),
+                    },
+                    border: pw.TableBorder.all(
+                      color: PdfColors.grey400,
+                      width: 0.5,
+                    ),
+                    children: [
+                      pw.TableRow(
+                        decoration: const pw.BoxDecoration(color: light),
+                        children: [
+                          for (final h in headers)
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.all(5),
+                              child: pw.Text(
+                                h,
+                                style: pw.TextStyle(
+                                  fontWeight: pw.FontWeight.bold,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      for (final row in rows)
+                        pw.TableRow(
+                          children: [
+                            for (final c in row)
+                              pw.Padding(
+                                padding: const pw.EdgeInsets.all(5),
+                                child: pw.Text(
+                                  c,
+                                  style: const pw.TextStyle(fontSize: 9),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ImageSection() => pw.SizedBox(),
+              },
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
   return doc.save();
 }
 
@@ -501,13 +561,47 @@ const _xlsxWidths = <double>[18, 40, 16, 16, 16];
 // Excel'de genişlik karakter sayısıdır; ≈ 7 px/karakter + 5 px.
 final _xlsxColPx = [for (final w in _xlsxWidths) w * 7 + 5];
 
+/// Excel sekme adı: en çok 31 karakter, : \\ / ? * [ ] ve tırnak yok,
+/// ve diğer sekmelerden farklı.
+String _sheetName(String name, Set<String> used) {
+  var base = name
+      .replaceAll(RegExp(r'''[:\\/?*\[\]<>&"']'''), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (base.isEmpty) base = 'Sayfa';
+  String cut(String s, int n) => s.length <= n ? s : s.substring(0, n).trim();
+  var out = cut(base, 31);
+  for (var i = 2; used.contains(out.toLowerCase()); i++) {
+    final suffix = ' ($i)';
+    out = '${cut(base, 31 - suffix.length)}$suffix';
+  }
+  used.add(out.toLowerCase());
+  return out;
+}
+
+/// Her rapor sayfası (ör. her cari) ayrı Excel sekmesi olur.
 List<int> renderXlsx(Report r) {
+  final used = <String>{};
+  final sheets = <SheetSpec>[];
+  final pics = <String, List<XlsxPicture>>{};
+  for (final page in r.pages) {
+    final name = _sheetName(page.name, used);
+    final (rows, sheetPics) = _xlsxRows(r, page);
+    sheets.add(SheetSpec(name, const [], rows, widths: _xlsxWidths));
+    if (sheetPics.isNotEmpty) pics[name] = sheetPics;
+  }
+  final xlsx = buildXlsx(sheets);
+  return embedXlsxPictures(xlsx, pics, colPx: _xlsxColPx, rowPx: _xlsxRowPx);
+}
+
+(List<List<Object?>>, List<XlsxPicture>) _xlsxRows(Report r, ReportPage page) {
   final pics = <XlsxPicture>[];
   final rows = <List<Object?>>[
     [companyName, r.title],
+    if (page.heading != null) [page.heading],
     [],
   ];
-  for (final s in r.sections) {
+  for (final s in page.sections) {
     rows.add([s.title.toUpperCase()]);
     switch (s) {
       case InfoSection(:final pairs):
@@ -548,10 +642,7 @@ List<int> renderXlsx(Report r) {
     rows.add([]);
   }
   rows.add(['Oluşturma', _dt.format(DateTime.now())]);
-  final xlsx = buildXlsx([
-    SheetSpec(r.title, const [], rows, widths: _xlsxWidths),
-  ]);
-  return embedXlsxPictures(xlsx, pics, colPx: _xlsxColPx, rowPx: _xlsxRowPx);
+  return (rows, pics);
 }
 
 // ---------------- Word (.docx) ----------------
@@ -609,43 +700,55 @@ List<int> renderDocx(Report r) {
         ),
       ),
     );
-  for (final s in r.sections) {
-    body.write(
-      para(run(s.title, bold: true, size: 24, color: '6F4E37'), after: 60),
-    );
-    switch (s) {
-      case InfoSection(:final pairs):
-        body.write(
-          table([
-            for (final (k, v) in pairs)
-              '<w:tr>${cell(k, bold: true, fill: 'EAD9C6', width: 2200)}${cell(v)}</w:tr>',
-          ]),
-        );
-      case TableSection(:final headers, :final rows):
-        body.write(
-          table([
-            '<w:tr>${headers.map((h) => cell(h, bold: true, fill: 'EAD9C6')).join()}</w:tr>',
-            for (final row in rows)
-              '<w:tr>${row.map((c) => cell(c)).join()}</w:tr>',
-          ]),
-        );
-      case ImageSection(:final images):
-        // Kenarlıksız tablo: satırda 4 fotoğraf, her birinin altında adı.
-        const per = 4, colW = 9906 ~/ per;
-        String imgCell(ReportImage? im) =>
-            '<w:tc><w:tcPr><w:tcW w:w="$colW" w:type="dxa"/></w:tcPr>'
-            '${im == null ? para('', after: 0) : '${picture(im)}<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr>${run(im.name, size: 14, color: '666666')}</w:p>'}'
-            '</w:tc>';
-        body.write(
-          '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'
-          '<w:tblLayout w:type="fixed"/></w:tblPr>'
-          '<w:tblGrid>${'<w:gridCol w:w="$colW"/>' * per}</w:tblGrid>'
-          '${[
-            for (var i = 0; i < images.length; i += per) '<w:tr>${[for (var k = i; k < i + per; k++) imgCell(k < images.length ? images[k] : null)].join()}</w:tr>',
-          ].join()}</w:tbl>',
-        );
+  for (var pi = 0; pi < r.pages.length; pi++) {
+    final page = r.pages[pi];
+    // Her sayfa (ör. her cari) yeni sayfadan başlar.
+    if (pi > 0) body.write('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+    if (page.heading != null) {
+      body.write(
+        '<w:p><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="EAD9C6"/>'
+        '<w:spacing w:before="120" w:after="120"/></w:pPr>'
+        '${run(page.heading!, bold: true, size: 32, color: '6F4E37')}</w:p>',
+      );
     }
-    body.write(para(''));
+    for (final s in page.sections) {
+      body.write(
+        para(run(s.title, bold: true, size: 24, color: '6F4E37'), after: 60),
+      );
+      switch (s) {
+        case InfoSection(:final pairs):
+          body.write(
+            table([
+              for (final (k, v) in pairs)
+                '<w:tr>${cell(k, bold: true, fill: 'EAD9C6', width: 2200)}${cell(v)}</w:tr>',
+            ]),
+          );
+        case TableSection(:final headers, :final rows):
+          body.write(
+            table([
+              '<w:tr>${headers.map((h) => cell(h, bold: true, fill: 'EAD9C6')).join()}</w:tr>',
+              for (final row in rows)
+                '<w:tr>${row.map((c) => cell(c)).join()}</w:tr>',
+            ]),
+          );
+        case ImageSection(:final images):
+          // Kenarlıksız tablo: satırda 4 fotoğraf, her birinin altında adı.
+          const per = 4, colW = 9906 ~/ per;
+          String imgCell(ReportImage? im) =>
+              '<w:tc><w:tcPr><w:tcW w:w="$colW" w:type="dxa"/></w:tcPr>'
+              '${im == null ? para('', after: 0) : '${picture(im)}<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr>${run(im.name, size: 14, color: '666666')}</w:p>'}'
+              '</w:tc>';
+          body.write(
+            '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'
+            '<w:tblLayout w:type="fixed"/></w:tblPr>'
+            '<w:tblGrid>${'<w:gridCol w:w="$colW"/>' * per}</w:tblGrid>'
+            '${[
+              for (var i = 0; i < images.length; i += per) '<w:tr>${[for (var k = i; k < i + per; k++) imgCell(k < images.length ? images[k] : null)].join()}</w:tr>',
+            ].join()}</w:tbl>',
+          );
+      }
+      body.write(para(''));
+    }
   }
 
   final documentXml =

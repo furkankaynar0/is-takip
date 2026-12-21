@@ -100,6 +100,28 @@ void main() {
       x.files.where((f) => f.name.startsWith('xl/media/')).length,
       images.length,
     );
-    expect(x.findFile('xl/drawings/drawing1.xml'), isNotNull);
+    expect(x.findFile('xl/drawings/dmk_cizim1.xml'), isNotNull);
+
+    // İki cari: her biri kendi sayfasında / sekmesinde, kendi fotoğraflarıyla.
+    final k = Job.create()
+      ..customerNo = '00031'
+      ..customerName = 'KARMAK'
+      ..description = 'Pres kalıbı';
+    final many = jobsReport('İşler', [
+      JobDetail(j, const [], files, images),
+      JobDetail(k, const [], const [], images.take(2).toList()),
+    ]);
+    File('$out/cariler.pdf')
+        .writeAsBytesSync(await renderPdf(many, font: font, bold: bold));
+    File('$out/cariler.docx').writeAsBytesSync(renderDocx(many));
+    final mx = renderXlsx(many);
+    File('$out/cariler.xlsx').writeAsBytesSync(mx);
+    final mz = ZipDecoder().decodeBytes(mx);
+    expect(mz.findFile('xl/drawings/dmk_cizim1.xml'), isNotNull);
+    expect(mz.findFile('xl/drawings/dmk_cizim2.xml'), isNotNull);
+    expect(
+      mz.files.where((f) => f.name.startsWith('xl/media/')).length,
+      images.length + 2,
+    );
   });
 }
